@@ -18,7 +18,7 @@ export function ParentPage({ token }: { token: string }) {
   if (!data) return <main class="message" aria-busy="true"><p>Đang mở sổ quỹ…</p></main>;
 
   const c = data.campaigns.find((x) => x.id === cid) ?? data.campaigns[0];
-  const old = data.summary.opening !== 0 && <p class="note">Khoản trước ngày {day(data.summary.opening_date)} đã nằm trong số tiền có sẵn, nên không cộng trừ lần nữa.</p>;
+  const old = data.summary.before_opening && <p class="note">Sổ tính từ ngày {day(data.summary.opening_date)}. Khoản trước ngày này {data.summary.opening !== 0 ? 'đã nằm trong số tiền có sẵn, nên' : ''} không cộng trừ vào số còn lại.</p>;
   return <>
     <Label name={data.class_name} s={data.summary} />
     <main class="page">
@@ -34,7 +34,7 @@ export function ParentPage({ token }: { token: string }) {
           <p class="lead">{countPaid(c.students.map((s) => payStatus(s.due, s.paid)))}. Mỗi bạn {money(c.amount)}{c.due_date && `, hạn ${day(c.due_date)}`}.</p>
           <ul class="ledger">{c.students.map((s, i) => { const st = payStatus(s.due, s.paid); return <li key={i} class={st}><b>{s.name}</b><span>{STATUS_TEXT[st]}{s.paid > 0 && <em>{money(s.paid)}</em>}</span></li>; })}</ul>
         </>}
-        {data.other_incomes.length > 0 && <><h2>Khoản thu khác</h2><ul class="ledger plainrows">{data.other_incomes.map((o, i) => <li key={i}><b>{o.label}</b><span>{day(o.date)}<em>{money(o.amount)}</em></span></li>)}</ul></>}
+        {data.other_incomes.length > 0 && <><h2>Khoản thu khác</h2><ul class="ledger plainrows">{data.other_incomes.map((o, i) => <li key={i}><b>{o.label}{o.before_opening && <> <span class="tag">Trước ngày tính sổ</span></>}</b><span>{day(o.date)}<em>{money(o.amount)}</em></span></li>)}</ul></>}
         {old}
       </section>}
       {tab === 'out' && <section>
@@ -42,7 +42,7 @@ export function ParentPage({ token }: { token: string }) {
         {data.expenses.length === 0 && <p class="empty">Chưa có khoản chi nào được duyệt.</p>}
         {data.expenses.map((e) => <article class="expense" key={e.id}>
           <div class="row"><h3>{e.title}</h3><strong>{money(e.amount)}</strong></div>
-          <p>{day(e.date)}{e.submitted_by && `, ${e.submitted_by} gửi`}</p>
+          <p>{day(e.date)}{e.submitted_by && `, ${e.submitted_by} gửi`}{e.before_opening && <> <span class="tag">Trước ngày tính sổ</span></>}</p>
           {e.note && <p class="wrap">{e.note}</p>}
           <Photos urls={e.photos} title={e.title} />
         </article>)}

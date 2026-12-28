@@ -53,12 +53,15 @@ async function submit(req: Request) {
       const { error } = await db.storage.from("receipts").upload(paths[i], p.bytes, { contentType: p.mime });
       if (error) throw error;
     }));
-    await rpc("submit_expense", {
+    const saved = await rpc("submit_expense", {
       p_token: token, p_client_key: f.clientKey, p_submitted_by: f.submittedBy, p_spent_on: f.spentOn,
       p_title: f.title, p_amount: f.amount, p_note: f.note, p_paths: paths,
     });
+    if (saved.remove.length) await db.storage.from("receipts").remove(saved.remove);
   } catch (e) {
-    await db.storage.from("receipts").remove(paths);
+    // Có thể đã ghi sổ xong mà mất phản hồi: chỉ xóa ảnh khi chắc chắn không khoản nào dùng.
+    const { data: used, error } = await db.from("expense_photos").select("path").in("path", paths);
+    if (!error && !used.length) await db.storage.from("receipts").remove(paths);
     throw e;
   }
   return { ok: true };

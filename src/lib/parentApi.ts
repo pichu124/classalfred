@@ -1,6 +1,6 @@
 import { SUPABASE_KEY, SUPABASE_URL } from '../config';
 
-export interface Summary { opening: number; opening_date: string; income: number; expense: number; balance: number }
+export interface Summary { opening: number; opening_date: string; income: number; expense: number; balance: number; before_opening: boolean }
 export interface ParentView {
   class_name: string;
   summary: Summary;

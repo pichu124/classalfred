@@ -6,16 +6,22 @@ import { check, dueOf, paidOf, sb, type Data, type Income } from './data';
 
 const SOURCE = { email: 'Email BIDV', list: 'Danh sách', manual: 'Nhập tay' };
 
+function owners(d: Data, i: Income) {
+  return d.allocations.filter((a) => a.income_id === i.id).map((a) => (a.student_id
+    ? `${d.students.find((s) => s.id === a.student_id)?.full_name} (${d.campaigns.find((c) => c.id === a.campaign_id)?.name})`
+    : a.label || 'Thu khác')).join(', ');
+}
+/** Khoản đã có, kèm tên bạn để chủ quỹ biết có trùng thật không. */
+const existing = (d: Data, i: Income) => [owners(d, i), incomeLine(i), SOURCE[i.source].toLowerCase()].filter(Boolean).join(', ');
+
 export function IncomeList({ d, reload, rows, canAdd }: Props & { rows: Income[]; canAdd?: boolean }) {
   const [edit, setEdit] = useState<Income | 'new' | null>(null);
-  const names = new Map(d.students.map((s) => [s.id, s.full_name]));
-  const camps = new Map(d.campaigns.map((c) => [c.id, c.name]));
   return <>
     {canAdd && <button class="primary wide" onClick={() => setEdit('new')}>Thêm khoản thu</button>}
     {canAdd && !rows.length && <p class="empty">Chưa có khoản thu nào.</p>}
     {rows.map((i) => <article class="expense" key={i.id}>
       <div class="row"><h3>{i.status === 'confirmed'
-        ? d.allocations.filter((a) => a.income_id === i.id).map((a) => (a.student_id ? `${names.get(a.student_id)} (${camps.get(a.campaign_id!)})` : a.label || 'Thu khác')).join(', ')
+        ? owners(d, i)
         : i.status === 'pending' ? 'Chưa rõ của ai' : 'Không phải tiền quỹ'}</h3><strong>{money(i.amount)}</strong></div>
       <p>{day(i.occurred_on)}{i.description && `, “${i.description}”`}</p>
       <p><span class="tag">{SOURCE[i.source]}</span>{i.is_auto && <span class="tag">Tự ghép</span>}{i.duplicate_of && <span class="tag">Có thể trùng</span>}{i.occurred_on < d.settings.opening_date && <span class="tag">Trước ngày bắt đầu</span>}</p>
@@ -47,8 +53,8 @@ function IncomeEditor({ d, income, onClose, onDone }: { d: Data; income: Income 
   const locked = income?.source === 'email';
   const dup = d.incomes.find((i) => i.id === income?.duplicate_of);
   const sum = parts.reduce((n, p) => n + (p.amount ?? 0), 0);
-  const set = (k: number, p: Partial<Part>) => setParts(parts.map((x, i) => (i === k ? { ...x, ...p } : x)));
-  const setTotal = (n: number | null) => { setAmount(n); if (parts.length === 1) setParts([{ ...parts[0], amount: n }]); };
+  const set = (k: number, p: Partial<Part>) => { setSimilar(null); setParts(parts.map((x, i) => (i === k ? { ...x, ...p } : x))); };
+  const setTotal = (n: number | null) => { setSimilar(null); setAmount(n); if (parts.length === 1) setParts([{ ...parts[0], amount: n }]); };
   const rpc = (fn: string, args: object) => run(async () => { check(await sb.rpc(fn, args)); await onDone(); });
 
   const save = (force: boolean) => run(async () => {
@@ -69,11 +75,11 @@ function IncomeEditor({ d, income, onClose, onDone }: { d: Data; income: Income 
   const sim = d.incomes.find((i) => i.id === similar);
 
   return <Dialog title={income ? 'Khoản thu' : 'Thêm khoản thu'} onClose={onClose}>
-    {dup && <div class="warn"><p>Có thể trùng với khoản đã có: {incomeLine(dup)}.</p><div class="actions"><button disabled={busy} onClick={() => rpc('merge_income', { p_duplicate: income!.id, p_into: dup.id })}>Đúng là một khoản, gộp lại</button></div><p>Nếu là hai khoản khác nhau, chọn học sinh rồi xác nhận bên dưới.</p></div>}
+    {dup && <div class="warn"><p>Có thể trùng với khoản đã có: {existing(d, dup)}.</p><div class="actions"><button disabled={busy} onClick={() => rpc('merge_income', { p_duplicate: income!.id, p_into: dup.id })}>Đúng là một khoản, gộp lại</button></div><p>Nếu là hai khoản khác nhau, chọn học sinh rồi xác nhận bên dưới.</p></div>}
     <form onSubmit={(e) => { e.preventDefault(); save(false); }}>
       <div class="two">
         <Field label="Số tiền"><MoneyInput value={amount} onChange={setTotal} disabled={locked} /></Field>
-        <Field label="Ngày"><input type="date" required disabled={locked} value={date} onInput={(e) => setDate(e.currentTarget.value)} /></Field>
+        <Field label="Ngày"><input type="date" required disabled={locked} value={date} onInput={(e) => { setSimilar(null); setDate(e.currentTarget.value); }} /></Field>
       </div>
       <Field label="Nội dung"><input value={desc} disabled={locked} onInput={(e) => setDesc(e.currentTarget.value)} /></Field>
       {parts.map((p, k) => <div class="alloc" key={k}>
@@ -89,10 +95,10 @@ function IncomeEditor({ d, income, onClose, onDone }: { d: Data; income: Income 
       </div>)}
       <button type="button" class="plain" onClick={() => setParts([...parts, { student: '', campaign: '', amount: amount && amount > sum ? amount - sum : null, label: '' }])}>Chia cho nhiều bạn hoặc nhiều đợt</button>
       <ErrorText text={error} />
-      {sim ? <div class="warn"><p>Đã có khoản giống vậy: {incomeLine(sim)}.</p><div class="actions"><button type="button" disabled={busy} onClick={() => save(true)}>Vẫn thêm khoản mới</button><button type="button" onClick={onClose}>Không thêm</button></div></div>
+      {similar ? <div class="warn"><p>Đã có khoản giống vậy{sim ? `: ${existing(d, sim)}` : ' vừa được nhập'}.</p><div class="actions">{income && <button type="button" disabled={busy} onClick={() => rpc('merge_income', { p_duplicate: income.id, p_into: similar })}>Đúng là một khoản, gộp lại</button>}<button type="button" disabled={busy} onClick={() => save(true)}>{income ? 'Là hai khoản, vẫn xác nhận' : 'Vẫn thêm khoản mới'}</button>{!income && <button type="button" onClick={onClose}>Không thêm</button>}</div></div>
         : <div class="actions">
           <button class="primary" disabled={busy}>{busy ? 'Đang lưu…' : income?.status === 'pending' ? 'Xác nhận khoản thu' : 'Lưu khoản thu'}</button>
-          {income && income.status !== 'ignored' && income.source !== 'manual' && <button type="button" disabled={busy} onClick={() => rpc('set_income_status', { p_id: income.id, p_status: 'ignored' })}>Không phải tiền quỹ</button>}
+          {income && income.status !== 'ignored' && income.source !== 'manual' && <button type="button" disabled={busy} onClick={() => confirm('Bỏ khoản này khỏi quỹ? Phần đã chia cho học sinh sẽ bị xóa.') && rpc('set_income_status', { p_id: income.id, p_status: 'ignored' })}>Không phải tiền quỹ</button>}
           {income?.source === 'manual' && <button type="button" class="danger" disabled={busy} onClick={() => confirm('Xóa khoản thu này?') && rpc('delete_income', { p_id: income.id })}>Xóa khoản thu</button>}
         </div>}
     </form>

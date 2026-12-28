@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { day, money, today } from '../lib/format';
 import { Dialog, ErrorText, Field, MoneyInput, PhotoPicker, Photos, useAction } from '../ui';
 import type { Props } from './Admin';
-import { addPhotos, check, removePhotos, sb, signPhotos, type Data, type Expense } from './data';
+import { check, removePhotos, sb, signPhotos, uploadPhotos, type Data, type Expense } from './data';
 
 function SignedPhotos({ d, e }: { d: Data; e: Expense }) {
   const paths = d.photos.filter((p) => p.expense_id === e.id).map((p) => p.path);
@@ -42,20 +42,22 @@ function ExpenseEditor({ d, expense, onClose, onDone }: { d: Data; expense: Expe
   const [note, setNote] = useState(expense?.note ?? '');
   const [files, setFiles] = useState<File[]>([]);
   const [drop, setDrop] = useState<string[]>([]);
-  const [saved, setSaved] = useState(expense?.id);
+  const [id] = useState(expense?.id ?? crypto.randomUUID()); // lưu lại lần nữa vẫn là cùng một khoản
+  const [touched, setTouched] = useState(false);
   const [urls, setUrls] = useState<string[]>([]);
   const photos = d.photos.filter((p) => p.expense_id === expense?.id);
   useEffect(() => { signPhotos(photos.map((p) => p.path)).then(setUrls, () => {}); }, []);
   const { busy, error, run } = useAction();
-  return <Dialog title={expense ? 'Sửa khoản chi' : 'Thêm khoản chi'} onClose={onClose}>
+  return <Dialog title={expense ? 'Sửa khoản chi' : 'Thêm khoản chi'} onClose={() => (touched ? onDone() : onClose())}>
     <form onSubmit={(ev) => { ev.preventDefault(); run(async () => {
       if (!amount) throw new Error('Nhập số tiền, ví dụ 250.000');
       const row = { spent_on: date, title: title.trim(), amount, note };
-      let id = saved;
-      if (id) check(await sb.from('expenses').update(row).eq('id', id));
-      else { id = (check(await sb.from('expenses').insert(row).select('id').single()) as { id: string }).id; setSaved(id); }
+      const paths = await uploadPhotos(files);
+      setTouched(true);
+      check(await sb.from('expenses').upsert({ id, ...row }));
+      const from = Math.max(-1, ...photos.map((p) => p.position)) + 1;
+      if (paths.length) check(await sb.from('expense_photos').insert(paths.map((path, i) => ({ expense_id: id, path, position: from + i }))));
       await removePhotos(photos.filter((p) => drop.includes(p.id)));
-      await addPhotos(id, files, photos.length);
       await onDone();
     }); }}>
       <Field label="Đã mua gì"><input required maxLength={200} value={title} onInput={(e) => setTitle(e.currentTarget.value)} /></Field>

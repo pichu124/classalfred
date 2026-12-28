@@ -140,7 +140,7 @@ Số tài khoản quỹ không ghi trong repo. Cách nhận dạng email đượ
 ## 10. Kỹ thuật và dữ liệu [Đề xuất]
 
 - Trang tĩnh viết bằng TypeScript, đưa lên GitHub Pages bằng GitHub Actions.
-- Supabase **project mới**, gói miễn phí, không đụng "o-co". Tạo sau khi chủ quỹ đồng ý.
+- Supabase **project mới**, gói miễn phí, không đụng project khác. Tạo sau khi chủ quỹ đồng ý.
 - Bật RLS trên mọi bảng. Người chưa đăng nhập không đọc hay ghi trực tiếp bảng nào; tài khoản chủ quỹ có toàn quyền.
 - Phụ huynh đi qua hàm máy chủ (Edge Function) có kiểm tra chuỗi bí mật trong link: một hàm trả dữ liệu xem ở mục 5, một hàm nhận khoản chi. Hàm nhận kiểm tra loại và dung lượng ảnh, giới hạn số lần gửi.
 - Ảnh ở kho riêng tư, mở bằng link tạm. Ảnh được thu nhỏ và xóa thông tin vị trí ngay trên máy người gửi.

@@ -67,6 +67,7 @@ function CampaignEditor({ d, c, onClose, onDone }: { d: Props['d']; c: Campaign 
   const [amount, setAmount] = useState<number | null>(c?.amount ?? null);
   const [own, setOwn] = useState<{ student: string; amount: number | null }[]>(d.overrides.filter((o) => o.campaign_id === c?.id).map((o) => ({ student: o.student_id, amount: o.amount })));
   const { busy, error, run } = useAction();
+  const [id] = useState(c?.id ?? crypto.randomUUID()); // lưu lại lần nữa vẫn là cùng một đợt
   const set = (k: number, p: Partial<(typeof own)[0]>) => setOwn(own.map((x, i) => (i === k ? { ...x, ...p } : x)));
   return <Dialog title={c ? 'Sửa đợt thu' : 'Tạo đợt thu'} onClose={onClose}>
     <form onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); run(async () => {
@@ -74,12 +75,10 @@ function CampaignEditor({ d, c, onClose, onDone }: { d: Props['d']; c: Campaign 
       if (own.some((o) => !o.student || o.amount === null)) throw new Error('Chọn học sinh và nhập mức riêng (0 là được miễn)');
       if (new Set(own.map((o) => o.student)).size !== own.length) throw new Error('Một học sinh đang có hai mức riêng');
       const row = { name: String(f.get('n')).trim(), amount, start_date: f.get('s') || null, due_date: f.get('d') || null, is_open: f.get('on') === 'on' };
-      let id = c?.id;
-      if (id) check(await sb.from('campaigns').update(row).eq('id', id));
-      else id = (check(await sb.from('campaigns').insert(row).select('id').single()) as { id: string }).id;
+      check(await sb.from('campaigns').upsert({ id, ...row }));
       if (own.length) check(await sb.from('campaign_overrides').upsert(own.map((o) => ({ campaign_id: id, student_id: o.student, amount: o.amount }))));
-      const gone = d.overrides.filter((o) => o.campaign_id === id && !own.some((x) => x.student === o.student_id)).map((o) => o.student_id);
-      if (gone.length) check(await sb.from('campaign_overrides').delete().eq('campaign_id', id).in('student_id', gone));
+      const old = sb.from('campaign_overrides').delete().eq('campaign_id', id);
+      check(await (own.length ? old.not('student_id', 'in', `(${own.map((o) => o.student).join()})`) : old));
       await onDone();
     }); }}>
       <Field label="Tên đợt thu"><input name="n" required defaultValue={c?.name} placeholder="Ví dụ: Quỹ học kỳ 2" /></Field>

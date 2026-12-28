@@ -21,8 +21,12 @@ Deno.serve(async (req) => {
     const { data: owner, error } = await db.rpc("check_setup", { p_code: code });
     if (error) return error.code === "28000" ? json({ error: error.message }, 403) : Promise.reject(error);
 
+    const found = owner ? null : await db.rpc("user_by_email", { p_email: email });
+    if (found?.error) throw found.error;
+    const existing = owner ?? found?.data;
+
     const attrs = { email, password, email_confirm: true };
-    const res = owner ? await db.auth.admin.updateUserById(owner, attrs) : await db.auth.admin.createUser(attrs);
+    const res = existing ? await db.auth.admin.updateUserById(existing, attrs) : await db.auth.admin.createUser(attrs);
     if (res.error || !res.data.user) return json({ error: `Không đặt được tài khoản: ${res.error?.message ?? ""}` }, 400);
 
     const done = await db.rpc("complete_setup", { p_code: code, p_user: res.data.user.id });

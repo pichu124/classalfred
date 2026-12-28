@@ -66,14 +66,15 @@ export async function signPhotos(paths: string[]): Promise<string[]> {
   return (check(await sb.storage.from('receipts').createSignedUrls(paths, 6 * 3600)) ?? []).flatMap((x) => (x.signedUrl ? [x.signedUrl] : []));
 }
 
-export async function addPhotos(expenseId: string, files: File[], from: number) {
-  const rows: { expense_id: string; path: string; position: number }[] = [];
-  for (const [i, f] of files.entries()) {
+/** Đọc và tải hết ảnh lên trước khi ghi sổ, để ảnh lỗi không làm khoản chi bị lưu dở. */
+export async function uploadPhotos(files: File[]): Promise<string[]> {
+  const blobs: Blob[] = [];
+  for (const f of files) blobs.push(await shrink(f));
+  return Promise.all(blobs.map(async (b) => {
     const path = `owner/${crypto.randomUUID()}.jpg`;
-    check(await sb.storage.from('receipts').upload(path, await shrink(f), { contentType: 'image/jpeg' }));
-    rows.push({ expense_id: expenseId, path, position: from + i });
-  }
-  if (rows.length) check(await sb.from('expense_photos').insert(rows));
+    check(await sb.storage.from('receipts').upload(path, b, { contentType: 'image/jpeg' }));
+    return path;
+  }));
 }
 
 export async function removePhotos(photos: Photo[]) {
