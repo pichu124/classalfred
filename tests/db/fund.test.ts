@@ -1,0 +1,178 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { freshDb, STRANGER, type Db } from './setup';
+
+let db: Db;
+beforeEach(async () => { db = await freshDb(); });
+const token = () => db.one<string>('select view_token from settings');
+const key = (n: number) => `00000000-0000-0000-0000-0000000000${n}`;
+
+describe('tự ghép khoản thu', () => {
+  it('bỏ dấu và ký tự thừa', async () => {
+    expect(await db.one(`select private.norm('  Đỗ  Thị-Ánh.Nguyệt 1C2 ')`)).toBe('do thi anh nguyet 1c2');
+  });
+  it('xác nhận khi đúng một em, một đợt, đủ tiền', async () => {
+    const s = await db.student('Phạm Gia Khôi'); const c = await db.campaign('HK2', 500000);
+    expect((await db.ingest('m1', 500000, 'PHAM GIA KHOI dong quy lop')).status).toBe('confirmed');
+    expect(Number(await db.one('select private.paid($1,$2)', [c, s]))).toBe(500000);
+    expect(await db.balance()).toBe(500000);
+  });
+  it('khớp theo tên phụ huynh', async () => {
+    await db.student('Phạm Gia Khôi', ['Vũ Thu Trang']); await db.campaign('HK2', 500000);
+    expect((await db.ingest('m1', 500000, 'VU THU TRANG chuyen tien')).status).toBe('confirmed');
+  });
+  it('đóng một phần vẫn xác nhận, phần sau vượt mức thì chờ', async () => {
+    await db.student('Phạm Gia Khôi'); await db.campaign('HK2', 500000);
+    expect((await db.ingest('m1', 300000, 'pham gia khoi')).status).toBe('confirmed');
+    expect((await db.ingest('m2', 300000, 'pham gia khoi')).status).toBe('pending');
+    expect((await db.ingest('m3', 200000, 'pham gia khoi')).status).toBe('confirmed');
+  });
+  it('tên ngắn chỉ gợi ý; tên nằm trong từ khác không khớp', async () => {
+    const s = await db.student('Lý Hoài An'); await db.campaign('HK2', 500000);
+    const r = await db.ingest('m1', 500000, 'me be An dong quy');
+    expect(r.status).toBe('pending');
+    expect(await db.one('select suggested_student_ids from incomes where id=$1', [r.id])).toEqual([s]);
+    const r2 = await db.ingest('m2', 500000, 'Ly Hoai Anh dong quy');
+    expect(r2.status).toBe('pending');
+    expect(await db.one('select suggested_student_ids from incomes where id=$1', [r2.id])).toEqual([]);
+  });
+  it('trùng tên, hai đợt cùng nợ, hoặc được miễn thì chờ', async () => {
+    const a = await db.student('Lý Hoài An'); await db.student('Lý Hoài An');
+    const k = await db.student('Phạm Gia Khôi'); const c = await db.campaign('HK2', 500000);
+    expect((await db.ingest('m1', 500000, 'ly hoai an')).status).toBe('pending');
+    await db.pg.query('insert into campaign_overrides values ($1,$2,0)', [c, k]);
+    expect((await db.ingest('m2', 500000, 'pham gia khoi')).status).toBe('pending');
+    await db.pg.query('update students set is_active=false where id=$1', [a]);
+    await db.campaign('Dã ngoại', 500000);
+    expect((await db.ingest('m3', 500000, 'ly hoai an')).status).toBe('pending');
+    expect(await db.balance()).toBe(0);
+  });
+});
+
+describe('chống trùng', () => {
+  it('cùng email hoặc cùng mã ngân hàng chỉ ghi một lần, kể cả khi đã xóa', async () => {
+    const r = await db.ingest('m1', 10000, 'abc', { bank: 'FT1' });
+    expect((await db.ingest('m1', 10000, 'abc')).status).toBe('already_known');
+    expect((await db.ingest('m2', 10000, 'abc', { bank: 'FT1' })).status).toBe('already_known');
+    await db.owner(() => db.one('select delete_income($1)', [r.id]));
+    expect((await db.ingest('m1', 10000, 'abc')).status).toBe('already_known');
+    expect((await db.ingest('m2', 10000, 'abc')).status).toBe('already_known');
+    expect(Number(await db.one('select count(*) from incomes'))).toBe(0);
+  });
+  it('nhập tay trước, email về sau: chờ, rồi gộp giữ cách chia', async () => {
+    const s = await db.student('Phạm Gia Khôi'); const c = await db.campaign('HK2', 500000);
+    const m = await db.owner(() => db.save(null, '2027-01-04', 300000, 'tiền mặt', [{ student_id: s, campaign_id: c, amount: 300000 }]));
+    const e = await db.ingest('m1', 300000, 'chuyen khoan 1c2');
+    expect(e.status).toBe('possible_duplicate');
+    expect(await db.balance()).toBe(300000);
+    await db.owner(() => db.one('select merge_income($1,$2)', [e.id, m.id]));
+    expect(await db.balance()).toBe(300000);
+    expect((await db.ingest('m1', 300000, 'chuyen khoan 1c2')).status).toBe('already_known');
+  });
+  it('email trước, nhập tay sau: cảnh báo, ép thì ghi', async () => {
+    const s = await db.student('Phạm Gia Khôi'); const c = await db.campaign('HK2', 500000);
+    await db.ingest('m1', 200000, 'pham gia khoi');
+    const al = [{ student_id: s, campaign_id: c, amount: 200000 }];
+    expect((await db.owner(() => db.save(null, '2027-01-05', 200000, '', al))).status).toBe('possible_duplicate');
+    expect(await db.balance()).toBe(200000);
+    expect((await db.owner(() => db.save(null, '2027-01-05', 200000, '', al, true))).status).toBe('confirmed');
+    expect(await db.balance()).toBe(400000);
+  });
+  it('nhiều em cùng số tiền cùng ngày qua email không bị nghi trùng', async () => {
+    await db.student('Phạm Gia Khôi'); await db.student('Lý Hoài An'); await db.campaign('HK2', 500000);
+    expect((await db.ingest('m1', 500000, 'pham gia khoi')).status).toBe('confirmed');
+    expect((await db.ingest('m2', 500000, 'ly hoai an')).status).toBe('confirmed');
+  });
+});
+
+describe('số dư và khoản thu', () => {
+  it('khoản trước ngày bắt đầu không cộng trừ lần nữa', async () => {
+    const s = await db.student('Phạm Gia Khôi'); const c = await db.campaign('HK1', 500000);
+    await db.pg.exec(`update settings set opening_balance=1000000, opening_date='2026-12-28'`);
+    await db.owner(async () => {
+      await db.save(null, '2026-12-27', 500000, '', [{ student_id: s, campaign_id: c, amount: 500000 }]);
+      await db.save(null, '2026-12-28', 200000, '', [{ student_id: null, campaign_id: null, amount: 200000, label: 'Ủng hộ' }]);
+      await db.pg.exec(`insert into expenses(spent_on,title,amount) values ('2026-12-01','Bánh',90000),('2026-12-29','Hoa',50000)`);
+    });
+    expect(await db.balance()).toBe(1150000);
+    const v = await db.one<any>('select parent_view($1)', [await token()]);
+    expect(v.campaigns[0].students[0].paid).toBe(500000);
+    expect(v.expenses.map((e: any) => e.before_opening)).toEqual([false, true]);
+  });
+  it('tổng chia phải khớp; không hợp lệ thì không ghi gì', async () => {
+    await expect(db.owner(() => db.save(null, '2027-01-01', 100, '', [{ amount: 90 }]))).rejects.toThrow(/phải bằng/);
+    expect(Number(await db.one('select count(*) from incomes'))).toBe(0);
+  });
+  it('không phải quỹ thì rời số dư; sửa không đổi số tiền của email', async () => {
+    const r = await db.ingest('m1', 70000, 'x');
+    await db.owner(() => db.save(r.id, '2020-01-01', 70000, 'y', [{ amount: 70000 }]));
+    expect(await db.balance()).toBe(70000);
+    expect(await db.one('select description from incomes')).toBe('x');
+    await db.owner(() => db.one(`select set_income_status($1,'ignored')`, [r.id]));
+    expect(await db.balance()).toBe(0);
+  });
+});
+
+describe('phụ huynh gửi khoản chi', () => {
+  const submit = async (k: number, paths = ['parent/a.jpg'], t?: string) =>
+    db.one<string>('select submit_expense($1,$2,$3,$4,$5,$6,$7,$8)', [t ?? await token(), key(k), 'Cô Hoa', '2027-01-06', 'Mua bút', 80000, '', paths]);
+  it('chờ duyệt thì không trừ và không ai thấy; duyệt xong mới tính', async () => {
+    const id = await submit(11);
+    const view = async () => db.one<any>('select parent_view($1)', [await token()]);
+    expect(await db.balance()).toBe(0);
+    expect((await view()).expenses).toEqual([]);
+    await db.owner(() => db.pg.query(`update expenses set status='approved' where id=$1`, [id]));
+    expect(await db.balance()).toBe(-80000);
+    expect((await view()).expenses[0]).toMatchObject({ title: 'Mua bút', submitted_by: 'Cô Hoa', photos: ['parent/a.jpg'] });
+  });
+  it('gửi hai lần cùng một mã chỉ ghi một khoản', async () => {
+    expect(await submit(11)).toBe(await submit(11, ['parent/b.jpg']));
+    expect(Number(await db.one('select count(*) from expense_photos'))).toBe(1);
+  });
+  it('sai link, thiếu ảnh, gửi dồn dập đều bị chặn', async () => {
+    await expect(submit(11, ['a'], 'sai')).rejects.toThrow(/Link không đúng/);
+    await expect(submit(11, [])).rejects.toThrow(/ảnh/);
+    const t = await token();
+    for (let i = 0; i < 10; i++) await db.one(`select check_submission($1,'ip')`, [t]);
+    await expect(db.one(`select check_submission($1,'ip')`, [t])).rejects.toThrow(/quá nhiều/);
+    await db.one(`select check_submission($1,'ip2')`, [t]);
+  });
+  it('đổi link thì link cũ hết tác dụng', async () => {
+    const old = await token();
+    await db.owner(() => db.one('select rotate_view_token()'));
+    await expect(db.one('select parent_view($1)', [old])).rejects.toThrow(/Link không đúng/);
+  });
+});
+
+describe('quyền truy cập', () => {
+  const tables = ['settings', 'students', 'campaigns', 'campaign_overrides', 'incomes', 'income_refs', 'allocations', 'expenses', 'expense_photos', 'sync_runs'];
+  const fns = [`ingest_income('email','x',null,'2027-01-01',1,'')`, `parent_view('x')`, `check_submission('x','x')`, `check_setup('x')`,
+    `complete_setup('x','${STRANGER}')`, `submit_expense('x','${STRANGER}','a','2027-01-01','a',1,'',array['a'])`];
+  it('anon không đọc bảng, không gọi hàm nào', async () => {
+    for (const t of tables) await expect(db.as('anon', '', () => db.pg.query(`select * from ${t}`))).rejects.toThrow(/permission denied/);
+    for (const f of [...fns, 'fund_summary()', 'rotate_view_token()']) await expect(db.as('anon', '', () => db.pg.query(`select ${f}`))).rejects.toThrow(/permission denied/);
+  });
+  it('người lạ có tài khoản không thấy và không sửa được gì', async () => {
+    await db.student('Phạm Gia Khôi');
+    const st = <T>(f: () => Promise<T>) => db.as('authenticated', STRANGER, f);
+    for (const t of tables) expect((await st(() => db.pg.query(`select * from ${t}`))).rows).toEqual([]);
+    for (const f of [...fns, `private.norm('a')`]) await expect(st(() => db.pg.query(`select ${f}`))).rejects.toThrow(/permission denied/);
+    for (const f of ['fund_summary()', 'rotate_view_token()']) await expect(st(() => db.pg.query(`select ${f}`))).rejects.toThrow(/Không có quyền/);
+    await expect(st(() => db.pg.exec(`insert into students(full_name) values ('x')`))).rejects.toThrow(/row-level security/);
+    await expect(st(() => db.pg.exec(`insert into private.owners values ('${STRANGER}')`))).rejects.toThrow(/permission denied/);
+  });
+  it('chủ quỹ không ghi tắt vào khoản thu', async () => {
+    await expect(db.owner(() => db.pg.exec(`insert into incomes(occurred_on,amount,source) values ('2027-01-01',1,'manual')`))).rejects.toThrow(/permission denied/);
+    expect((await db.owner(() => db.one<any>('select fund_summary()'))).balance).toBe(0);
+  });
+  it('trang phụ huynh không lộ nội dung chuyển khoản, tên gọi khác, khoản chờ', async () => {
+    await db.student('Phạm Gia Khôi', ['Vũ Thu Trang']); await db.campaign('HK2', 500000);
+    await db.ingest('m1', 500000, 'VU THU TRANG bimat', { bank: 'FT999' }); await db.ingest('m2', 123, 'khoancho');
+    const s = JSON.stringify(await db.one('select parent_view($1)', [await token()]));
+    for (const x of ['bimat', 'Trang', 'FT999', 'khoancho', '123']) expect(s).not.toContain(x === '123' ? ':123,' : x);
+  });
+  it('mã thiết lập dùng một lần', async () => {
+    await db.pg.exec(`insert into private.setup_codes values (encode(sha256('ma'::bytea),'hex'), now()+interval '1 day')`);
+    await db.one(`select complete_setup('ma',$1)`, [STRANGER]);
+    await expect(db.one(`select check_setup('ma')`)).rejects.toThrow(/hết hạn/);
+  });
+});
