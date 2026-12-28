@@ -1,0 +1,18 @@
+export const money = (n: number) => `${new Intl.NumberFormat('vi-VN').format(n).replace('-', '−')} đ`;
+
+/** Đọc số tiền người dùng gõ. Trả null nếu không chắc chắn, thay vì đoán. */
+export function parseMoney(s: string): number | null {
+  const t = s.replace(/[\sđ₫]/gi, '');
+  if (!/^(\d+|\d{1,3}(\.\d{3})+|\d{1,3}(,\d{3})+)$/.test(t)) return null;
+  const n = Number(t.replace(/[.,]/g, ''));
+  return n > 0 && Number.isSafeInteger(n) ? n : null;
+}
+
+export const day = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/');
+
+/** Ngày hôm nay theo giờ Việt Nam, dạng YYYY-MM-DD. */
+export const today = (now = new Date()) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(now);
+
+export const dayTime = (iso: string) =>
+  new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short' }).format(new Date(iso));

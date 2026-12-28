@@ -1,0 +1,83 @@
+import { createClient } from '@supabase/supabase-js';
+import { SUPABASE_KEY, SUPABASE_URL } from '../config';
+import { shrink } from '../lib/image';
+import type { Summary } from '../lib/parentApi';
+
+export const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+export interface Student { id: string; full_name: string; aliases: string[]; is_active: boolean }
+export interface Campaign { id: string; name: string; amount: number; start_date: string | null; due_date: string | null; is_open: boolean }
+export interface Override { campaign_id: string; student_id: string; amount: number }
+export interface Allocation { id: string; income_id: string; student_id: string | null; campaign_id: string | null; amount: number; label: string }
+export interface Income { id: string; occurred_on: string; amount: number; description: string; source: 'email' | 'list' | 'manual'; status: 'pending' | 'confirmed' | 'ignored'; is_auto: boolean; suggested_student_ids: string[]; duplicate_of: string | null }
+export interface Expense { id: string; spent_on: string; title: string; amount: number; note: string; status: 'pending' | 'approved' | 'rejected'; submitted_by: string | null }
+export interface Photo { id: string; expense_id: string; path: string; position: number }
+export interface Settings { class_name: string; opening_balance: number; opening_date: string; view_token: string }
+export interface SyncRun { ran_at: string; ok: boolean; found: number; inserted: number; unread: number; note: string }
+
+export interface Data {
+  students: Student[]; campaigns: Campaign[]; overrides: Override[]; allocations: Allocation[]; incomes: Income[];
+  expenses: Expense[]; photos: Photo[]; settings: Settings; summary: Summary; runs: SyncRun[];
+}
+
+/** Lỗi của Supabase thành Error có câu tiếng Việt khi biết nguyên nhân. */
+export function check<T>(r: { data: T; error: { message: string; code?: string } | null }): T {
+  if (!r.error) return r.data;
+  if (r.error.code === '23503') throw new Error('Không xóa được vì đã có khoản đóng tiền gắn với mục này');
+  throw new Error(r.error.message);
+}
+
+const PAGE = 1000;
+async function all<T>(table: string, order: string, ascending = true): Promise<T[]> {
+  const out: T[] = [];
+  for (;;) {
+    let q = sb.from(table).select('*').order(order, { ascending });
+    if (table !== 'campaign_overrides') q = q.order('id');
+    else q = q.order('student_id');
+    const rows = check(await q.range(out.length, out.length + PAGE - 1)) as T[];
+    out.push(...rows);
+    if (rows.length < PAGE) return out;
+  }
+}
+
+export async function loadAll(): Promise<Data> {
+  const [students, campaigns, overrides, allocations, incomes, expenses, photos, settings, summary, runs] = await Promise.all([
+    all<Student>('students', 'full_name'), all<Campaign>('campaigns', 'created_at', false), all<Override>('campaign_overrides', 'campaign_id'),
+    all<Allocation>('allocations', 'income_id'), all<Income>('incomes', 'occurred_on', false), all<Expense>('expenses', 'spent_on', false),
+    all<Photo>('expense_photos', 'position'),
+    sb.from('settings').select('*').maybeSingle().then(check), sb.rpc('fund_summary').then(check),
+    sb.from('sync_runs').select('*').order('ran_at', { ascending: false }).limit(20).then(check),
+  ]);
+  const last = (s: string) => s.trim().split(/\s+/).at(-1) ?? '';
+  students.sort((a, b) => last(a.full_name).localeCompare(last(b.full_name), 'vi') || a.full_name.localeCompare(b.full_name, 'vi'));
+  return { students, campaigns, overrides, allocations, incomes, expenses, photos, settings: settings as Settings, summary: summary as Summary, runs: runs as SyncRun[] };
+}
+
+export const dueOf = (d: Data, c: string, s: string) =>
+  d.overrides.find((o) => o.campaign_id === c && o.student_id === s)?.amount ?? d.campaigns.find((x) => x.id === c)?.amount ?? 0;
+
+export function paidOf(d: Data, c: string, s: string, exceptIncome?: string) {
+  const ok = new Set(d.incomes.filter((i) => i.status === 'confirmed' && i.id !== exceptIncome).map((i) => i.id));
+  return d.allocations.reduce((n, a) => n + (a.campaign_id === c && a.student_id === s && ok.has(a.income_id) ? a.amount : 0), 0);
+}
+
+export async function signPhotos(paths: string[]): Promise<string[]> {
+  if (!paths.length) return [];
+  return (check(await sb.storage.from('receipts').createSignedUrls(paths, 6 * 3600)) ?? []).flatMap((x) => (x.signedUrl ? [x.signedUrl] : []));
+}
+
+export async function addPhotos(expenseId: string, files: File[], from: number) {
+  const rows: { expense_id: string; path: string; position: number }[] = [];
+  for (const [i, f] of files.entries()) {
+    const path = `owner/${crypto.randomUUID()}.jpg`;
+    check(await sb.storage.from('receipts').upload(path, await shrink(f), { contentType: 'image/jpeg' }));
+    rows.push({ expense_id: expenseId, path, position: from + i });
+  }
+  if (rows.length) check(await sb.from('expense_photos').insert(rows));
+}
+
+export async function removePhotos(photos: Photo[]) {
+  if (!photos.length) return;
+  check(await sb.from('expense_photos').delete().in('id', photos.map((p) => p.id)));
+  check(await sb.storage.from('receipts').remove(photos.map((p) => p.path)));
+}

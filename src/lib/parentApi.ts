@@ -1,0 +1,24 @@
+import { SUPABASE_KEY, SUPABASE_URL } from '../config';
+
+export interface Summary { opening: number; opening_date: string; income: number; expense: number; balance: number }
+export interface ParentView {
+  class_name: string;
+  summary: Summary;
+  campaigns: { id: string; name: string; amount: number; due_date: string | null; is_open: boolean; students: { name: string; due: number; paid: number }[] }[];
+  other_incomes: { date: string; amount: number; label: string; before_opening: boolean }[];
+  expenses: { id: string; date: string; title: string; amount: number; note: string; submitted_by: string | null; before_opening: boolean; photos: string[] }[];
+}
+
+export async function callFunction<T>(name: string, body: FormData | object): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${SUPABASE_URL}/functions/v1/${name}`, {
+      method: 'POST',
+      headers: { apikey: SUPABASE_KEY, ...(body instanceof FormData ? {} : { 'Content-Type': 'application/json' }) },
+      body: body instanceof FormData ? body : JSON.stringify(body),
+    });
+  } catch { throw new Error('Không kết nối được. Kiểm tra mạng rồi thử lại.'); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error ?? 'Hệ thống đang lỗi, thử lại sau ít phút');
+  return data;
+}
