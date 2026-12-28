@@ -80,17 +80,18 @@ Lý do (người thiết kế hiểu, chủ quỹ chưa sửa lại): quỹ minh
 
 Đăng nhập **[Đề xuất]**: nhập email, nhận link hoặc mã đăng nhập. Chỉ một địa chỉ email được phép, đặt trong cấu hình máy chủ, không ghi trong mã nguồn.
 
-1. **Tổng quan:** số dư, số khoản chờ xác nhận, lần đồng bộ Gmail gần nhất.
+1. **Tổng quan:** số dư, số khoản chờ xác nhận, lần đồng bộ Gmail gần nhất, số email chưa nhận ra.
 2. **Học sinh:** thêm, sửa, ẩn; dán cả danh sách, mỗi dòng một tên. Có thể thêm "tên gọi khác" để ghép nội dung chuyển khoản, như tên phụ huynh hay chuyển.
 3. **Đợt thu:** tên, số tiền mỗi học sinh, ngày bắt đầu, hạn đóng, đang mở hoặc đã đóng. Có thể miễn hoặc đổi mức cho từng học sinh.
 4. **Khoản thu:** danh sách, thêm tay, tải sao kê, mục "Chờ xác nhận".
 5. **Khoản chi:** ngày, nội dung, số tiền, ghi chú, tối đa 10 ảnh. Nhập từng khoản hoặc tải Excel/CSV theo mẫu có sẵn; ảnh được thêm vào từng khoản sau khi tải.
-6. **Cài đặt:** số dư đầu kỳ, link phụ huynh, khóa đồng bộ Gmail.
+6. **Cài đặt:** số dư đầu kỳ và ngày bắt đầu, link phụ huynh, khóa đồng bộ Gmail.
 
 ## 7. Quy tắc tiền
 
 - Tiền là số nguyên VND. Giờ theo Việt Nam.
-- **Số dư = số dư đầu kỳ + khoản thu đã xác nhận − khoản chi.** Khoản chờ xác nhận không tính.
+- **Số dư = số dư đầu kỳ + khoản thu đã xác nhận − khoản chi, chỉ tính các khoản từ ngày bắt đầu trở đi.** Khoản chờ xác nhận không tính.
+- **[Đề xuất]** Số dư đầu kỳ đi kèm một *ngày bắt đầu*, là số tiền quỹ có vào đầu ngày đó. Khoản thu, chi trước ngày này vẫn nhập được để biết ai đã đóng và đã mua gì, nhưng mang nhãn "đã nằm trong số dư đầu kỳ" và không cộng trừ lần nữa. Tổng thu và tổng chi trên trang phụ huynh theo cùng quy tắc. Muốn nhập toàn bộ lịch sử thì đặt số dư đầu kỳ bằng 0 và ngày bắt đầu là ngày lập quỹ.
 - Mỗi khoản thu có trạng thái: *chờ xác nhận*, *đã xác nhận*, *không phải quỹ*.
 - Khoản đã xác nhận được chia thành một hoặc nhiều phần. Mỗi phần gắn với một học sinh và một đợt thu, hoặc là "thu khác". Tổng các phần bằng đúng số tiền khoản thu.
 - Trạng thái học sinh trong đợt: chưa đóng, đóng một phần, đã đóng, được miễn. Đóng dư được nhận và hiện đúng số đã đóng.
@@ -106,7 +107,9 @@ Còn lại vào "Chờ xác nhận", kèm gợi ý nếu có. Chỉ khớp tên 
 **Chống trùng**
 - Cùng một email không bao giờ được ghi hai lần.
 - Cùng mã giao dịch ngân hàng là cùng một khoản.
-- Không có mã nhưng trùng số tiền, ngày và nội dung với khoản từ nguồn khác: để chờ xác nhận với cảnh báo "có thể trùng".
+- **[Đề xuất]** Hai khoản khác nguồn (email, sao kê, nhập tay), cùng số tiền, lệch nhau không quá 1 ngày, sẽ bị nghi trùng nếu cùng nội dung hoặc cùng học sinh, hoặc nếu một bên nhập tay chưa gắn với giao dịch ngân hàng nào. Quy tắc này áp dụng cả khi hai bên có mã khác nhau, vì chưa biết email và sao kê có dùng chung mã không.
+- Khoản nghi trùng không được tự xác nhận. Nó vào "Chờ xác nhận" với cảnh báo "có thể trùng", đặt cạnh khoản đã có. Chủ quỹ chọn *Gộp* (giữ khoản cũ và phần đã chia, bổ sung mã ngân hàng) hoặc *Là hai khoản khác nhau*.
+- Khi có email và sao kê thật, xem lại quy tắc này theo mã giao dịch thực tế.
 
 ## 8. Nhập sao kê và Excel
 
@@ -119,7 +122,8 @@ Nhận `.xlsx`, `.xls`, `.csv`. Chủ quỹ chọn cột nào là ngày, số ti
 3. Gửi tới app qua HTTPS, kèm chữ ký tạo từ khóa bí mật và mốc thời gian. App từ chối yêu cầu sai chữ ký hoặc quá cũ.
 4. Email chỉ được đánh dấu xong sau khi app báo đã nhận. Lỗi thì lần chạy sau gửi lại.
 5. App tách số tiền, thời gian, nội dung, mã giao dịch. Không lưu số dư ngân hàng. Email không đọc được hiện ở "Chờ xác nhận" để nhập tay, không bị bỏ qua âm thầm.
-6. Mỗi ngày script báo "còn chạy" một lần. Quá 48 giờ không có tín hiệu thì trang Tổng quan cảnh báo.
+6. **[Đề xuất]** Email từ địa chỉ thông báo giao dịch của BIDV mà script không phân loại được thì **không gửi nội dung đi**. Script gắn nhãn "Quỹ lớp - cần xem" trong Gmail và chỉ báo *số lượng* cho app; trang Tổng quan hiện cảnh báo. Email thẻ tín dụng đến từ địa chỉ khác nên không bị đếm.
+7. Mỗi ngày script báo "còn chạy" một lần. Quá 48 giờ không có tín hiệu thì trang Tổng quan cảnh báo.
 
 Địa chỉ gửi, dấu hiệu tiền vào và mẫu tách dữ liệu được chốt theo email thật đầu tiên. Email mẫu dùng trong kiểm thử phải xóa hết thông tin cá nhân.
 
