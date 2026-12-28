@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { day, money } from '../lib/format';
 import { callFunction, type ParentView } from '../lib/parentApi';
-import { payStatus, STATUS_TEXT } from '../lib/status';
+import { countPaid, payStatus, STATUS_TEXT } from '../lib/status';
 import { Label, Photos } from '../ui';
 import { SubmitExpense } from './SubmitExpense';
 
@@ -18,7 +18,6 @@ export function ParentPage({ token }: { token: string }) {
   if (!data) return <main class="message" aria-busy="true"><p>Đang mở sổ quỹ…</p></main>;
 
   const c = data.campaigns.find((x) => x.id === cid) ?? data.campaigns[0];
-  const done = c?.students.filter((s) => ['paid', 'exempt'].includes(payStatus(s.due, s.paid))).length ?? 0;
   const old = data.summary.opening !== 0 && <p class="note">Khoản trước ngày {day(data.summary.opening_date)} đã nằm trong số tiền có sẵn, nên không cộng trừ lần nữa.</p>;
   return <>
     <Label name={data.class_name} s={data.summary} />
@@ -32,7 +31,7 @@ export function ParentPage({ token }: { token: string }) {
           {data.campaigns.length > 1
             ? <label class="field"><span>Đợt thu</span><select value={c.id} onChange={(e) => setCid(e.currentTarget.value)}>{data.campaigns.map((x) => <option value={x.id}>{x.name}{x.is_open ? '' : ' (đã kết thúc)'}</option>)}</select></label>
             : <h2>{c.name}</h2>}
-          <p class="lead">{done}/{c.students.length} bạn đã đóng. Mỗi bạn {money(c.amount)}{c.due_date && `, hạn ${day(c.due_date)}`}.</p>
+          <p class="lead">{countPaid(c.students.map((s) => payStatus(s.due, s.paid)))}. Mỗi bạn {money(c.amount)}{c.due_date && `, hạn ${day(c.due_date)}`}.</p>
           <ul class="ledger">{c.students.map((s, i) => { const st = payStatus(s.due, s.paid); return <li key={i} class={st}><b>{s.name}</b><span>{STATUS_TEXT[st]}{s.paid > 0 && <em>{money(s.paid)}</em>}</span></li>; })}</ul>
         </>}
         {data.other_incomes.length > 0 && <><h2>Khoản thu khác</h2><ul class="ledger plainrows">{data.other_incomes.map((o, i) => <li key={i}><b>{o.label}</b><span>{day(o.date)}<em>{money(o.amount)}</em></span></li>)}</ul></>}

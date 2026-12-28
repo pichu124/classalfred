@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { day, money } from '../lib/format';
-import { payStatus, STATUS_TEXT } from '../lib/status';
+import { countPaid, payStatus, STATUS_TEXT } from '../lib/status';
 import { Dialog, ErrorText, Field, MoneyInput, useAction } from '../ui';
 import type { Props } from './Admin';
 import { check, dueOf, paidOf, sb, type Campaign, type Student } from './data';
@@ -54,7 +54,7 @@ export function Campaigns({ d, reload }: Props) {
       const owing = rows.filter((r) => r.st === 'unpaid' || r.st === 'partial');
       return <article class="expense" key={c.id}>
         <div class="row"><h3>{c.name}</h3><strong>{money(c.amount)}</strong></div>
-        <p>{c.is_open ? 'Đang thu' : 'Đã kết thúc'}{c.due_date && `, hạn ${day(c.due_date)}`}. {rows.length - owing.length}/{rows.length} bạn đã đóng.</p>
+        <p>{c.is_open ? 'Đang thu' : 'Đã kết thúc'}{c.due_date && `, hạn ${day(c.due_date)}`}. {countPaid(rows.map((r) => r.st))}.</p>
         {owing.length > 0 && <details><summary>Còn {owing.length} bạn</summary>{owing.map((r) => <p key={r.s.id}>{r.s.full_name}: {STATUS_TEXT[r.st].toLowerCase()}</p>)}</details>}
         <div class="actions"><button onClick={() => setEdit(c)}>Sửa đợt thu</button></div>
       </article>;

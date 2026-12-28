@@ -23,7 +23,7 @@ a { color: var(--ink); }
 /* Bìa vở và nhãn vở */
 .cover { background: var(--ink); padding: 1.25rem 1rem 1.5rem; }
 .label { background: #fff; border-radius: 6px; padding: 1rem 1.1rem 1.1rem; outline: 2px solid var(--ink); outline-offset: -8px; }
-.label h1 { font: 400 1.35rem/2 var(--hand); color: var(--ink); text-align: center; }
+.label h1 { font: 400 1.35rem/2 var(--hand); color: var(--ink); text-align: center; margin-bottom: .6rem; }
 .label dl div { display: flex; align-items: baseline; gap: .5rem; padding: .1rem .35rem; }
 .label dt { color: var(--quiet); font-size: .9rem; }
 .label dd { flex: 1; text-align: right; border-bottom: 2px dotted var(--line); font-variant-numeric: tabular-nums; }
