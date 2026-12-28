@@ -15,7 +15,7 @@ export function SubmitExpense({ token, onClose }: { token: string; onClose: () =
   const [sent, setSent] = useState(false);
   const { busy, error, run } = useAction();
 
-  if (sent) return <Dialog title="Đã gửi, chờ duyệt" onClose={onClose}><p>Khoản chi sẽ hiện trên trang sau khi người giữ quỹ duyệt.</p><div class="actions"><button class="primary" onClick={onClose}>Xong</button></div></Dialog>;
+  if (sent) return <Dialog title="Đã gửi, chờ duyệt" onClose={onClose}><p>Khoản chi sẽ hiện trên trang sau khi người phụ trách duyệt.</p><div class="actions"><button class="primary" onClick={onClose}>Xong</button></div></Dialog>;
   return <Dialog title="Gửi khoản chi" onClose={onClose}>
     <form onSubmit={(e) => { e.preventDefault(); run(async () => {
       if (!amount) throw new Error('Nhập số tiền, ví dụ 250.000');

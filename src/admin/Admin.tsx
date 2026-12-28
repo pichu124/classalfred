@@ -25,7 +25,7 @@ function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const { busy, error, run } = useAction();
-  return <main class="message"><h1>Người giữ quỹ</h1>
+  return <main class="message"><h1>Người phụ trách</h1>
     <form onSubmit={(e) => { e.preventDefault(); run(async () => {
       const { error } = await sb.auth.signInWithPassword({ email, password });
       if (error) throw new Error(error.message.includes('Invalid login') ? 'Email hoặc mật khẩu không đúng' : error.message);
@@ -47,8 +47,8 @@ function Desk() {
   }, []);
   useEffect(() => { reload(); }, []);
   const out = <button class="plain" onClick={() => sb.auth.signOut()}>Đăng xuất</button>;
-  if (!d) return <main class="message">{error ? <><ErrorText text={error} /><button onClick={reload}>Thử lại</button>{out}</> : <p>Đang mở sổ quỹ…</p>}</main>;
-  if (!d.settings) return <main class="message"><p>Tài khoản này không phải người giữ quỹ.</p>{out}</main>;
+  if (!d) return <main class="message">{error ? <><ErrorText text={error} /><button onClick={reload}>Thử lại</button>{out}</> : <p>Đang mở sổ…</p>}</main>;
+  if (!d.settings) return <main class="message"><p>Tài khoản này không phải người phụ trách.</p>{out}</main>;
 
   const props = { d, reload };
   const inWait = d.incomes.filter((i) => i.status === 'pending');
@@ -82,7 +82,7 @@ function SyncStatus({ d }: { d: Data }) {
   const stale = !ok || Date.now() - +new Date(ok.ran_at) > 48 * 3600_000;
   return <>
     {stale && <p class="warn" role="alert">Đã hơn 48 giờ chưa đọc được email BIDV. Khoản thu mới có thể còn thiếu. {last.note}</p>}
-    {last.unread > 0 && <p class="warn">{last.unread} email BIDV không đọc được. Hãy mở Gmail kiểm tra rồi nhập tay nếu là tiền quỹ.</p>}
+    {last.unread > 0 && <p class="warn">{last.unread} email BIDV không đọc được. Hãy mở Gmail kiểm tra rồi nhập tay nếu là tiền đóng góp.</p>}
     {ok && <p class="note">Đọc email lần gần nhất: {dayTime(ok.ran_at)}, có {ok.inserted} khoản mới.</p>}
   </>;
 }

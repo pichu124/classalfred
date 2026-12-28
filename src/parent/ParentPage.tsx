@@ -11,11 +11,11 @@ export function ParentPage({ token }: { token: string }) {
   const [tab, setTab] = useState<'in' | 'out'>('in');
   const [cid, setCid] = useState('');
   const [sending, setSending] = useState(false);
-  const load = () => { setError(''); callFunction<ParentView>('parent-api', { token }).then((d) => { setData(d); document.title = `Quỹ ${d.class_name}`; }, (e) => setError(e.message)); };
+  const load = () => { setError(''); callFunction<ParentView>('parent-api', { token }).then((d) => { setData(d); document.title = `Đóng góp hoạt động ${d.class_name.replace(/^Lớp/, 'lớp')}`; }, (e) => setError(e.message)); };
   useEffect(load, [token]);
 
-  if (error) return <main class="message"><h1>Chưa mở được trang quỹ</h1><p>{error}.</p><p>Nếu link không đúng, hãy lấy link mới nhất trong nhóm lớp.</p><button onClick={load}>Thử lại</button></main>;
-  if (!data) return <main class="message" aria-busy="true"><p>Đang mở sổ quỹ…</p></main>;
+  if (error) return <main class="message"><h1>Chưa mở được trang</h1><p>{error}.</p><p>Nếu link không đúng, hãy lấy link mới nhất trong nhóm lớp.</p><button onClick={load}>Thử lại</button></main>;
+  if (!data) return <main class="message" aria-busy="true"><p>Đang mở sổ…</p></main>;
 
   const c = data.campaigns.find((x) => x.id === cid) ?? data.campaigns[0];
   const old = data.summary.before_opening && <p class="note">Sổ tính từ ngày {day(data.summary.opening_date)}. Khoản trước ngày này {data.summary.opening !== 0 ? 'đã nằm trong số tiền có sẵn, nên' : ''} không cộng trừ vào số còn lại.</p>;
@@ -23,7 +23,7 @@ export function ParentPage({ token }: { token: string }) {
     <Label name={data.class_name} s={data.summary} />
     <main class="page">
       <nav class="tabs" aria-label="Mục">
-        <button aria-pressed={tab === 'in'} onClick={() => setTab('in')}>Đóng quỹ</button>
+        <button aria-pressed={tab === 'in'} onClick={() => setTab('in')}>Đóng góp</button>
         <button aria-pressed={tab === 'out'} onClick={() => setTab('out')}>Chi tiêu</button>
       </nav>
       {tab === 'in' && <section>

@@ -7,7 +7,7 @@ export default function Setup({ code }: { code: string }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const { busy, error, run } = useAction();
-  return <main class="message"><h1>Đặt tài khoản giữ quỹ</h1>
+  return <main class="message"><h1>Đặt tài khoản người phụ trách</h1>
     <p>Link này chỉ dùng được một lần. Đặt mật khẩu riêng, không dùng lại mật khẩu ngân hàng hay Gmail.</p>
     <form onSubmit={(e) => { e.preventDefault(); run(async () => {
       await callFunction('owner-setup', { code, email, password });

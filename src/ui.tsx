@@ -59,7 +59,7 @@ export function Photos({ urls, title }: { urls: string[]; title: string }) {
 export function Label({ name, s }: { name: string; s: { balance: number; income: number; expense: number; opening: number; opening_date: string } }) {
   const [, m] = s.opening_date.split('-');
   return <header class="cover"><div class="label">
-    <h1>Quỹ {name.replace(/^Lớp/, 'lớp')}</h1>
+    <h1>Đóng góp hoạt động<br />{name.replace(/^Lớp/, 'lớp')}</h1>
     <dl>
       <div class="big"><dt>Còn lại</dt><dd>{money(s.balance)}</dd></div>
       {s.opening !== 0 && <div><dt>Có sẵn đến {`${s.opening_date.slice(8, 10)}/${m}`}</dt><dd>{money(s.opening)}</dd></div>}

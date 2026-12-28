@@ -17,6 +17,6 @@ function App() {
   const wait = <main class="message"><p>Đang mở…</p></main>;
   if (route === 'quan-ly') return <Suspense fallback={wait}><Admin /></Suspense>;
   if (route === 'thiet-lap' && value) return <Suspense fallback={wait}><Setup code={value} /></Suspense>;
-  return <main class="message"><h1>Quỹ lớp</h1><p>Phụ huynh mở trang này bằng link trong nhóm lớp.</p><p><a href="#quan-ly">Người giữ quỹ đăng nhập</a></p></main>;
+  return <main class="message"><h1>Đóng góp hoạt động</h1><p>Phụ huynh mở trang này bằng link trong nhóm lớp.</p><p><a href="#quan-ly">Người phụ trách đăng nhập</a></p></main>;
 }
 render(<App />, document.getElementById('app')!);

@@ -1,6 +1,6 @@
-# Quỹ lớp 1C2
+# Đóng góp hoạt động lớp 1C2
 
-Trang xem và quản lý quỹ lớp. Phụ huynh mở bằng link riêng để xem ai đã đóng, quỹ chi gì, còn bao nhiêu, và gửi khoản chi kèm ảnh. Chủ quỹ đăng nhập để duyệt.
+Trang xem và quản lý khoản đóng góp hoạt động của lớp (trong mã nguồn và tài liệu gọi tắt là "quỹ"; chữ hiện trên trang tránh dùng từ này). Phụ huynh mở bằng link riêng để xem ai đã đóng, quỹ chi gì, còn bao nhiêu, và gửi khoản chi kèm ảnh. Chủ quỹ đăng nhập để duyệt.
 
 **Repo này công khai.** Không đưa tên học sinh, phụ huynh, email, số tài khoản, link phụ huynh hay link thiết lập vào đây. Dữ liệu chỉ nằm trong Supabase.
 

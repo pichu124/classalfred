@@ -81,7 +81,7 @@ function CampaignEditor({ d, c, onClose, onDone }: { d: Props['d']; c: Campaign 
       check(await (own.length ? old.not('student_id', 'in', `(${own.map((o) => o.student).join()})`) : old));
       await onDone();
     }); }}>
-      <Field label="Tên đợt thu"><input name="n" required defaultValue={c?.name} placeholder="Ví dụ: Quỹ học kỳ 2" /></Field>
+      <Field label="Tên đợt thu"><input name="n" required defaultValue={c?.name} placeholder="Ví dụ: Hoạt động học kỳ 2" /></Field>
       <Field label="Số tiền mỗi bạn"><MoneyInput value={amount} onChange={setAmount} /></Field>
       <div class="two"><Field label="Ngày bắt đầu"><input type="date" name="s" defaultValue={c?.start_date ?? ''} /></Field><Field label="Hạn đóng"><input type="date" name="d" defaultValue={c?.due_date ?? ''} /></Field></div>
       <label class="check"><input type="checkbox" name="on" defaultChecked={c?.is_open ?? true} />Đang thu</label>
@@ -106,23 +106,23 @@ export function SettingsPage({ d, reload }: Props) {
   const { busy, error, run } = useAction();
   return <section>
     <h2>Link cho phụ huynh</h2>
-    <p class="lead">Ai có link này đều xem được sổ quỹ và gửi được khoản chi.</p>
+    <p class="lead">Ai có link này đều xem được sổ thu chi và gửi được khoản chi.</p>
     <input readOnly aria-label="Link cho phụ huynh" value={link} onFocus={(e) => e.currentTarget.select()} />
     <div class="actions">
       <button class="primary" onClick={() => run(async () => { await navigator.clipboard.writeText(link); setMsg('Đã chép link'); })}>Chép link</button>
       <button disabled={busy} onClick={() => confirm('Đổi link? Link cũ sẽ không mở được nữa, bạn cần gửi link mới vào nhóm lớp.') && run(async () => { check(await sb.rpc('rotate_view_token')); await reload(); setMsg('Đã đổi link'); })}>Đổi link</button>
     </div>
-    <h2>Thông tin quỹ</h2>
+    <h2>Thông tin chung</h2>
     <form onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); run(async () => {
       if (opening === null) throw new Error('Nhập số tiền có sẵn, có thể là 0');
       check(await sb.from('settings').update({ class_name: String(f.get('n')).trim(), opening_balance: neg ? -opening : opening, opening_date: f.get('d') }).eq('id', 1));
       await reload(); setMsg('Đã lưu');
     }); }}>
       <Field label="Tên lớp"><input name="n" required defaultValue={s.class_name} /></Field>
-      <Field label="Tiền có sẵn trong quỹ" hint="Số tiền quỹ có vào đầu ngày bắt đầu."><MoneyInput zero value={opening} onChange={setOpening} /></Field>
-      <label class="check"><input type="checkbox" checked={neg} onChange={(e) => setNeg(e.currentTarget.checked)} />Quỹ đang âm (đã chi quá số thu)</label>
+      <Field label="Tiền có sẵn" hint="Số tiền lớp đang có vào đầu ngày bắt đầu."><MoneyInput zero value={opening} onChange={setOpening} /></Field>
+      <label class="check"><input type="checkbox" checked={neg} onChange={(e) => setNeg(e.currentTarget.checked)} />Đang âm (đã chi quá số thu)</label>
       <Field label="Ngày bắt đầu tính" hint="Khoản thu, chi trước ngày này chỉ để tra cứu, không cộng trừ vào số dư."><input type="date" name="d" required defaultValue={s.opening_date} /></Field>
-      <div class="actions"><button class="primary" disabled={busy}>Lưu thông tin quỹ</button></div>
+      <div class="actions"><button class="primary" disabled={busy}>Lưu thông tin chung</button></div>
     </form>
     <ErrorText text={error} />{msg && <p role="status">{msg}</p>}
   </section>;
