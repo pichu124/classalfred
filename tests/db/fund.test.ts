@@ -61,6 +61,18 @@ describe('ghép thận trọng', () => {
     await db.student('Nguyễn Văn An'); await db.student('Trần Bình'); await db.campaign('HK2', 500000);
     expect((await db.ingest('m1', 500000, 'NGUYEN VAN AN dong quy cho be Binh')).status).toBe('pending');
   });
+  it('tên mẹ đã rõ thì tên gọi trùng không chặn; nhắc bạn khác thì vẫn chờ; song sinh thì chờ', async () => {
+    const a = await db.student('Phạm Hà Anh', ['Vu Thu Trang']); await db.student('Tạ Hoàng Anh'); await db.student('Cao Bình');
+    const t1 = await db.student('Tạ An Chi', ['Le Thi Mai']); const t2 = await db.student('Tạ An Kỳ', ['Le Thi Mai']); const c = await db.campaign('HK2', 60000);
+    expect((await db.ingest('m0', 60000, 'Ha Anh 1c2')).status).toBe('pending');
+    expect((await db.ingest('m1', 60000, 'VU THU TRANG chuyen cho Binh')).status).toBe('pending');
+    expect((await db.ingest('m4', 60000, 'Duc Anh 1c2 VU THU TRANG')).status).toBe('pending');
+    expect((await db.ingest('m2', 60000, 'Ha Anh 1c2 VU THU TRANG')).status).toBe('confirmed');
+    expect(Number(await db.one('select private.paid($1,$2)', [c, a]))).toBe(60000);
+    const r = await db.ingest('m3', 120000, 'Chi Ky LE THI MAI');
+    expect(r.status).toBe('pending');
+    expect((await db.one<string[]>('select suggested_student_ids from incomes where id=$1', [r.id])).sort()).toEqual([t1, t2].sort());
+  });
   it('bạn tên Đông, Tiến, Hoài không chặn việc ghép bạn khác', async () => {
     await db.student('Lý Hoài An'); await db.student('Lê Văn Đông'); await db.student('Vũ Tiến'); await db.student('Bùi Hoài'); await db.campaign('HK2', 500000);
     expect((await db.ingest('m1', 200000, 'LY HOAI AN dong quy')).status).toBe('confirmed');
