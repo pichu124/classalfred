@@ -10,6 +10,10 @@ export function parseMoney(s: string): number | null {
 
 export const day = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/');
 
+/** Ngày giờ nhận tiền cho phụ huynh đối chiếu. */
+export const receivedAt = (r: { date: string; time: string | null }) =>
+  (r.time ? `Nhận lúc ${r.time}, ${day(r.date)}` : `Nhận ngày ${day(r.date)}`);
+
 /** Ngày hôm nay theo giờ Việt Nam, dạng YYYY-MM-DD. */
 export const today = (now = new Date()) =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(now);

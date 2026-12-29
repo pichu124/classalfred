@@ -52,6 +52,7 @@ section > h2:not(:first-child) { margin-top: 2rem; }
 .ledger .paid::before { content: '✓'; color: var(--good); font-size: 1.3rem; font-family: inherit; }
 .ledger .partial::before { content: '½'; color: var(--ink); font-size: 1.2rem; font-family: inherit; }
 .ledger .paid span { color: var(--good); }
+.ledger small { display: block; font-size: .85rem; font-weight: 400; color: var(--quiet); }
 .ledger .unpaid span { color: #a3263a; }
 .plainrows { margin-top: .5rem; }
 .plainrows::before { display: none; }

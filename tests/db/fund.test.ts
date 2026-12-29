@@ -233,6 +233,16 @@ describe('quyền truy cập', () => {
     const s = JSON.stringify(await db.one('select parent_view($1)', [await token()]));
     for (const x of ['bimat', 'Trang', 'FT999', 'khoancho', '123']) expect(s).not.toContain(x === '123' ? ':123,' : x);
   });
+  it('phụ huynh thấy ngày giờ nhận tiền của khoản đã xác nhận; gộp không mất giờ', async () => {
+    const s = await db.student('Phạm Gia Khôi'); await db.student('Tạ Minh Châu'); const c = await db.campaign('HK2', 60000);
+    const a = await db.owner(() => db.save(null, '2027-01-05', 60000, '', [{ student_id: s, campaign_id: c, amount: 60000 }]));
+    const b = await db.ingest('m1', 60000, 'PHAM GIA KHOI');
+    await db.pg.query(`update incomes set occurred_time='17:58' where id=$1`, [b.id]);
+    const got = async () => Object.fromEntries((await db.one<any>('select parent_view($1)', [await token()])).campaigns[0].students.map((x: any) => [x.name, x.received]));
+    expect(await got()).toEqual({ 'Phạm Gia Khôi': [{ date: '2027-01-05', time: null }], 'Tạ Minh Châu': [] });
+    await db.owner(() => db.pg.query('select merge_income($1,$2)', [b.id, a.id]));
+    expect((await got())['Phạm Gia Khôi']).toEqual([{ date: '2027-01-05', time: '17:58' }]);
+  });
   it('mã thiết lập dùng một lần', async () => {
     await db.pg.exec(`insert into private.setup_codes values (encode(sha256('ma'::bytea),'hex'), now()+interval '1 day')`);
     await db.one(`select complete_setup('ma',$1)`, [STRANGER]);
