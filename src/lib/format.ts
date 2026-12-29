@@ -16,6 +16,13 @@ export const campaignLine = (collected: number, spent: number) => {
   return `Đã thu ${money(collected)}, ${spent ? `đã chi ${money(spent)}, ${left < 0 ? `chi vượt ${money(-left)}` : `còn ${money(left)}`}` : 'chưa chi'}.`;
 };
 
+/** Phần dư hoặc thiếu của đợt thu đi đâu. */
+export const campaignNote = (collected: number, spent: number) => {
+  if (!spent) return 'Nếu còn dư sau khi chi, tiền được dùng chung cho hoạt động sau.';
+  if (collected > spent) return 'Phần dư được dùng chung cho hoạt động sau.';
+  return collected < spent ? 'Phần thiếu được bù từ tiền chung của lớp.' : '';
+};
+
 /** Ngày giờ nhận tiền cho phụ huynh đối chiếu. */
 export const receivedAt = (r: { date: string; time: string | null }) =>
   (r.time ? `Nhận lúc ${r.time}, ${day(r.date)}` : `Nhận ngày ${day(r.date)}`);

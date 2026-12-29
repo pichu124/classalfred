@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { campaignLine, day, money, receivedAt } from '../lib/format';
+import { campaignLine, campaignNote, day, money, receivedAt } from '../lib/format';
 import { callFunction, type ParentView } from '../lib/parentApi';
 import { countPaid, payStatus, STATUS_TEXT } from '../lib/status';
 import { Label, Photos } from '../ui';
@@ -32,7 +32,7 @@ export function ParentPage({ token }: { token: string }) {
             ? <label class="field"><span>Đợt thu</span><select value={c.id} onChange={(e) => setCid(e.currentTarget.value)}>{data.campaigns.map((x) => <option value={x.id}>{x.name}{x.is_open ? '' : ' (đã kết thúc)'}</option>)}</select></label>
             : <h2>{c.name}</h2>}
           <p class="lead">{countPaid(c.students.map((s) => payStatus(s.due, s.paid)))}. Mỗi bạn {money(c.amount)}{c.due_date && `, hạn ${day(c.due_date)}`}.</p>
-          <p class="lead">{campaignLine(c.collected, c.spent)}</p>
+          <p class="lead">{campaignLine(c.collected, c.spent)} {campaignNote(c.collected, c.spent)}</p>
           <ul class="ledger">{c.students.map((s, i) => { const st = payStatus(s.due, s.paid); return <li key={i} class={st}><b>{s.name}{s.received.map((r, k) => <small key={k}>{receivedAt(r)}</small>)}</b><span>{STATUS_TEXT[st]}{s.paid > 0 && <em>{money(s.paid)}</em>}</span></li>; })}</ul>
         </>}
         {data.other_incomes.length > 0 && <><h2>Khoản thu khác</h2><ul class="ledger plainrows">{data.other_incomes.map((o, i) => <li key={i}><b>{o.label}{o.before_opening && <> <span class="tag">Trước ngày tính sổ</span></>}</b><span>{day(o.date)}<em>{money(o.amount)}</em></span></li>)}</ul></>}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { day, money, parseMoney, today } from '../../src/lib/format';
+import { campaignLine, campaignNote, day, money, parseMoney, today } from '../../src/lib/format';
 import { countPaid, payStatus } from '../../src/lib/status';
 
 describe('tiền', () => {
@@ -18,4 +18,11 @@ it('trạng thái đóng', () => {
 it('bạn được miễn không tính vào số đã đóng', () => {
   expect(countPaid(['paid', 'exempt', 'partial', 'unpaid'])).toBe('1/3 bạn đã đóng, 1 bạn được miễn');
   expect(countPaid(['paid', 'unpaid'])).toBe('1/2 bạn đã đóng');
+});
+
+describe('thu chi của đợt', () => {
+  it.each([
+    [1500000, 0, /chưa chi/, /Nếu còn dư/], [1500000, 1300000, /còn 200\.000/, /Phần dư/],
+    [2500000, 2700000, /chi vượt 200\.000/, /Phần thiếu/], [100, 100, /còn 0/, /^$/],
+  ])('thu %d chi %d', (a, b, line, note) => { expect(campaignLine(a, b)).toMatch(line); expect(campaignNote(a, b)).toMatch(note); });
 });
