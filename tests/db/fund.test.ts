@@ -186,7 +186,7 @@ describe('phụ huynh gửi khoản chi', () => {
 });
 
 describe('quyền truy cập', () => {
-  const tables = ['settings', 'students', 'campaigns', 'campaign_overrides', 'incomes', 'income_refs', 'allocations', 'expenses', 'expense_photos', 'sync_runs'];
+  const tables = ['settings', 'students', 'campaigns', 'campaign_overrides', 'incomes', 'income_refs', 'allocations', 'expenses', 'expense_photos', 'income_photos', 'sync_runs'];
   const fns = [`ingest_income('email','x',null,'2027-01-01',1,'')`, `parent_view('x')`, `check_submission('x','x')`, `check_setup('x')`,
     `complete_setup('x','${STRANGER}')`, `submit_expense('x','${STRANGER}','a','2027-01-01','a',1,'',array['a'])`];
   it('anon không đọc bảng, không gọi hàm nào', async () => {
@@ -201,6 +201,15 @@ describe('quyền truy cập', () => {
     for (const f of ['fund_summary()', 'rotate_view_token()']) await expect(st(() => db.pg.query(`select ${f}`))).rejects.toThrow(/Không có quyền/);
     await expect(st(() => db.pg.exec(`insert into students(full_name) values ('x')`))).rejects.toThrow(/row-level security/);
     await expect(st(() => db.pg.exec(`insert into private.owners values ('${STRANGER}')`))).rejects.toThrow(/permission denied/);
+  });
+  it('ảnh giao dịch: chủ quỹ thêm được, gộp thì đi theo, phụ huynh không thấy', async () => {
+    const s = await db.student('Phạm Gia Khôi'); const c = await db.campaign('HK2', 60000);
+    const a = await db.owner(() => db.save(null, '2027-01-05', 60000, '', [{ student_id: s, campaign_id: c, amount: 60000 }]));
+    const b = await db.ingest('m1', 60000, 'PHAM GIA KHOI');
+    await db.owner(() => db.pg.query(`insert into income_photos(income_id, path) values ($1, 'owner/anhgd.jpg')`, [b.id]));
+    await db.owner(() => db.pg.query('select merge_income($1,$2)', [b.id, a.id]));
+    expect(await db.one('select income_id from income_photos')).toBe(a.id);
+    expect(JSON.stringify(await db.one('select parent_view($1)', [await token()]))).not.toContain('anhgd');
   });
   it('chủ quỹ không ghi tắt vào khoản thu', async () => {
     await expect(db.owner(() => db.pg.exec(`insert into incomes(occurred_on,amount,source) values ('2027-01-01',1,'manual')`))).rejects.toThrow(/permission denied/);

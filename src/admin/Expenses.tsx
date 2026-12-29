@@ -1,15 +1,9 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import { day, money, today } from '../lib/format';
-import { Dialog, ErrorText, Field, MoneyInput, PhotoPicker, Photos, useAction } from '../ui';
+import { Dialog, ErrorText, Field, MoneyInput, useAction } from '../ui';
 import type { Props } from './Admin';
-import { check, removePhotos, sb, signPhotos, uploadPhotos, type Data, type Expense } from './data';
-
-function SignedPhotos({ d, e }: { d: Data; e: Expense }) {
-  const paths = d.photos.filter((p) => p.expense_id === e.id).map((p) => p.path);
-  const [urls, setUrls] = useState<string[]>([]);
-  useEffect(() => { signPhotos(paths).then(setUrls, () => setUrls([])); }, [paths.join()]);
-  return <Photos urls={urls} title={e.title} />;
-}
+import { PhotoEdit, SignedPhotos } from './photos';
+import { check, nextPosition, removePhotos, sb, uploadPhotos, type Data, type Expense } from './data';
 
 export function ExpenseList({ d, reload, rows, canAdd }: Props & { rows: Expense[]; canAdd?: boolean }) {
   const [edit, setEdit] = useState<Expense | 'new' | null>(null);
@@ -24,7 +18,7 @@ export function ExpenseList({ d, reload, rows, canAdd }: Props & { rows: Expense
       <p>{day(e.spent_on)}{e.submitted_by && `, ${e.submitted_by} gửi`}</p>
       {(e.status !== 'approved' || e.spent_on < d.settings.opening_date) && <p>{e.status === 'pending' && <span class="tag">Chờ duyệt</span>}{e.status === 'rejected' && <span class="tag">Đã từ chối</span>}{e.spent_on < d.settings.opening_date && <span class="tag">Trước ngày bắt đầu</span>}</p>}
       {e.note && <p class="wrap">{e.note}</p>}
-      <SignedPhotos d={d} e={e} />
+      <SignedPhotos photos={d.photos.filter((p) => p.expense_id === e.id)} title={e.title} />
       <div class="actions">
         {e.status !== 'approved' && <button class="primary" disabled={busy} onClick={() => status(e, 'approved')}>Duyệt</button>}
         <button onClick={() => setEdit(e)}>Sửa</button>
@@ -44,9 +38,7 @@ function ExpenseEditor({ d, expense, onClose, onDone }: { d: Data; expense: Expe
   const [drop, setDrop] = useState<string[]>([]);
   const [id] = useState(expense?.id ?? crypto.randomUUID()); // lưu lại lần nữa vẫn là cùng một khoản
   const [touched, setTouched] = useState(false);
-  const [urls, setUrls] = useState<string[]>([]);
   const photos = d.photos.filter((p) => p.expense_id === expense?.id);
-  useEffect(() => { signPhotos(photos.map((p) => p.path)).then(setUrls, () => {}); }, []);
   const { busy, error, run } = useAction();
   return <Dialog title={expense ? 'Sửa khoản chi' : 'Thêm khoản chi'} onClose={() => (touched ? onDone() : onClose())}>
     <form onSubmit={(ev) => { ev.preventDefault(); run(async () => {
@@ -55,9 +47,9 @@ function ExpenseEditor({ d, expense, onClose, onDone }: { d: Data; expense: Expe
       const paths = await uploadPhotos(files);
       setTouched(true);
       check(await sb.from('expenses').upsert({ id, ...row }));
-      const from = Math.max(-1, ...photos.map((p) => p.position)) + 1;
+      const from = nextPosition(photos);
       if (paths.length) check(await sb.from('expense_photos').insert(paths.map((path, i) => ({ expense_id: id, path, position: from + i }))));
-      await removePhotos(photos.filter((p) => drop.includes(p.id)));
+      await removePhotos('expense_photos', photos.filter((p) => drop.includes(p.id)));
       await onDone();
     }); }}>
       <Field label="Đã mua gì"><input required maxLength={200} value={title} onInput={(e) => setTitle(e.currentTarget.value)} /></Field>
@@ -66,13 +58,12 @@ function ExpenseEditor({ d, expense, onClose, onDone }: { d: Data; expense: Expe
         <Field label="Ngày mua"><input type="date" required value={date} onInput={(e) => setDate(e.currentTarget.value)} /></Field>
       </div>
       <Field label="Ghi chú (phụ huynh sẽ thấy)"><textarea maxLength={1000} rows={2} value={note} onInput={(e) => setNote(e.currentTarget.value)} /></Field>
-      {photos.length > 0 && urls.length === photos.length && <div class="photos">{photos.map((p, i) => !drop.includes(p.id) && <button type="button" class="photo" key={p.id} aria-label={`Bỏ ảnh đã có ${i + 1}`} onClick={() => setDrop([...drop, p.id])}><img src={urls[i]} alt="" /><i>Bỏ</i></button>)}</div>}
-      <PhotoPicker files={files} onChange={setFiles} max={Math.max(0, 10 - photos.length + drop.length)} />
+      <PhotoEdit label="Ảnh hóa đơn, đồ đã mua" photos={photos} drop={drop} setDrop={setDrop} files={files} setFiles={setFiles} />
       <ErrorText text={error} />
       <div class="actions">
         <button class="primary" disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu khoản chi'}</button>
         {expense && <button type="button" class="danger" disabled={busy} onClick={() => confirm('Xóa khoản chi này và ảnh kèm theo?') && run(async () => {
-          await removePhotos(photos);
+          await removePhotos('expense_photos', photos);
           check(await sb.from('expenses').delete().eq('id', expense.id));
           await onDone();
         })}>Xóa khoản chi</button>}

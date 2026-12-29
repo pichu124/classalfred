@@ -28,11 +28,11 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
   </dialog>;
 }
 
-export function PhotoPicker({ files, onChange, max }: { files: File[]; onChange: (f: File[]) => void; max: number }) {
+export function PhotoPicker({ label = 'Ảnh hóa đơn, đồ đã mua', files, onChange, max }: { label?: string; files: File[]; onChange: (f: File[]) => void; max: number }) {
   const [urls, setUrls] = useState<string[]>([]);
   useEffect(() => { const u = files.map((f) => URL.createObjectURL(f)); setUrls(u); return () => u.forEach(URL.revokeObjectURL); }, [files]);
   return <div class="field">
-    <span id="photo-label">Ảnh hóa đơn, đồ đã mua (tối đa {max})</span>
+    <span id="photo-label">{label} (tối đa {max})</span>
     <div class="photos">
       {urls.map((u, i) => <button type="button" class="photo" key={u} aria-label={`Bỏ ảnh ${i + 1}`} onClick={() => onChange(files.filter((_, j) => j !== i))}><img src={u} alt="" /><i>Bỏ</i></button>)}
       {files.length < max && <label class="photo add">Thêm ảnh

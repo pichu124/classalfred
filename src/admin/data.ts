@@ -11,13 +11,15 @@ export interface Override { campaign_id: string; student_id: string; amount: num
 export interface Allocation { id: string; income_id: string; student_id: string | null; campaign_id: string | null; amount: number; label: string }
 export interface Income { id: string; occurred_on: string; amount: number; description: string; source: 'email' | 'list' | 'manual'; status: 'pending' | 'confirmed' | 'ignored'; is_auto: boolean; suggested_student_ids: string[]; duplicate_of: string | null }
 export interface Expense { id: string; spent_on: string; title: string; amount: number; note: string; status: 'pending' | 'approved' | 'rejected'; submitted_by: string | null }
-export interface Photo { id: string; expense_id: string; path: string; position: number }
+export interface Photo { id: string; path: string; position: number }
+export interface ExpensePhoto extends Photo { expense_id: string }
+export interface IncomePhoto extends Photo { income_id: string }
 export interface Settings { class_name: string; opening_balance: number; opening_date: string; view_token: string }
 export interface SyncRun { ran_at: string; ok: boolean; found: number; inserted: number; unread: number; note: string }
 
 export interface Data {
   students: Student[]; campaigns: Campaign[]; overrides: Override[]; allocations: Allocation[]; incomes: Income[];
-  expenses: Expense[]; photos: Photo[]; settings: Settings; summary: Summary; runs: SyncRun[];
+  expenses: Expense[]; photos: ExpensePhoto[]; incomePhotos: IncomePhoto[]; settings: Settings; summary: Summary; runs: SyncRun[];
 }
 
 /** Lỗi của Supabase thành Error có câu tiếng Việt khi biết nguyên nhân. */
@@ -41,16 +43,16 @@ async function all<T>(table: string, order: string, ascending = true): Promise<T
 }
 
 export async function loadAll(): Promise<Data> {
-  const [students, campaigns, overrides, allocations, incomes, expenses, photos, settings, summary, runs] = await Promise.all([
+  const [students, campaigns, overrides, allocations, incomes, expenses, photos, incomePhotos, settings, summary, runs] = await Promise.all([
     all<Student>('students', 'full_name'), all<Campaign>('campaigns', 'created_at', false), all<Override>('campaign_overrides', 'campaign_id'),
     all<Allocation>('allocations', 'income_id'), all<Income>('incomes', 'occurred_on', false), all<Expense>('expenses', 'spent_on', false),
-    all<Photo>('expense_photos', 'position'),
+    all<ExpensePhoto>('expense_photos', 'position'), all<IncomePhoto>('income_photos', 'position'),
     sb.from('settings').select('*').maybeSingle().then(check), sb.rpc('fund_summary').then(check),
     sb.from('sync_runs').select('*').order('ran_at', { ascending: false }).limit(20).then(check),
   ]);
   const last = (s: string) => s.trim().split(/\s+/).at(-1) ?? '';
   students.sort((a, b) => last(a.full_name).localeCompare(last(b.full_name), 'vi') || a.full_name.localeCompare(b.full_name, 'vi'));
-  return { students, campaigns, overrides, allocations, incomes, expenses, photos, settings: settings as Settings, summary: summary as Summary, runs: runs as SyncRun[] };
+  return { students, campaigns, overrides, allocations, incomes, expenses, photos, incomePhotos, settings: settings as Settings, summary: summary as Summary, runs: runs as SyncRun[] };
 }
 
 export const dueOf = (d: Data, c: string, s: string) =>
@@ -77,8 +79,11 @@ export async function uploadPhotos(files: File[]): Promise<string[]> {
   }));
 }
 
-export async function removePhotos(photos: Photo[]) {
+/** Ảnh mới xếp sau các ảnh đang có. */
+export const nextPosition = (photos: Photo[]) => Math.max(-1, ...photos.map((p) => p.position)) + 1;
+
+export async function removePhotos(table: 'expense_photos' | 'income_photos', photos: Photo[]) {
   if (!photos.length) return;
-  check(await sb.from('expense_photos').delete().in('id', photos.map((p) => p.id)));
+  check(await sb.from(table).delete().in('id', photos.map((p) => p.id)));
   check(await sb.storage.from('receipts').remove(photos.map((p) => p.path)));
 }
