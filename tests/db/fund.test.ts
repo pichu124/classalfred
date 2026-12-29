@@ -243,6 +243,24 @@ describe('quyền truy cập', () => {
     await db.owner(() => db.pg.query('select merge_income($1,$2)', [b.id, a.id]));
     expect((await got())['Phạm Gia Khôi']).toEqual([{ date: '2027-01-05', time: '17:58' }]);
   });
+  it('thu chi theo từng đợt: chỉ tính khoản đã duyệt; đợt lạ hoặc bị xóa thì thành dùng chung', async () => {
+    const s = await db.student('Phạm Gia Khôi'); const c = await db.campaign('HK2', 60000);
+    await db.owner(() => db.save(null, '2027-01-05', 60000, '', [{ student_id: s, campaign_id: c, amount: 60000 }]));
+    const send = async (n: number, camp: string) => (await db.one<any>('select submit_expense($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+      [await token(), `7b0c2c9e-2f7e-4f0e-9d0a-1c2d3e4f5a0${n}`, 'Cô Hoa', '2027-01-06', 'Bánh', 70000, '', [`parent/${n}.jpg`], camp])).id;
+    const id = await send(1, c); const lost = await send(2, STRANGER);
+    const view = async () => db.one<any>('select parent_view($1)', [await token()]);
+    expect((await view()).campaigns[0]).toMatchObject({ collected: 60000, spent: 0 });
+    expect(await db.one('select campaign_id from expenses where id=$1', [lost])).toBeNull();
+    await db.owner(() => db.pg.query(`update expenses set status='approved' where id=$1`, [id]));
+    expect((await view()).campaigns[0]).toMatchObject({ collected: 60000, spent: 70000 });
+    expect((await view()).expenses[0].campaign_id).toBe(c);
+    const other = await db.campaign('Hoa', 1);
+    await db.owner(() => db.pg.query('update expenses set campaign_id=$1 where id=$2', [other, id]));
+    await db.owner(() => db.pg.query('delete from campaigns where id=$1', [other]));
+    expect(await db.one('select campaign_id from expenses where id=$1', [id])).toBeNull();
+    expect(await db.balance()).toBe(-10000);
+  });
   it('mã thiết lập dùng một lần', async () => {
     await db.pg.exec(`insert into private.setup_codes values (encode(sha256('ma'::bytea),'hex'), now()+interval '1 day')`);
     await db.one(`select complete_setup('ma',$1)`, [STRANGER]);

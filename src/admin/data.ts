@@ -10,7 +10,7 @@ export interface Campaign { id: string; name: string; amount: number; start_date
 export interface Override { campaign_id: string; student_id: string; amount: number }
 export interface Allocation { id: string; income_id: string; student_id: string | null; campaign_id: string | null; amount: number; label: string }
 export interface Income { id: string; occurred_on: string; amount: number; description: string; source: 'email' | 'list' | 'manual'; status: 'pending' | 'confirmed' | 'ignored'; is_auto: boolean; suggested_student_ids: string[]; duplicate_of: string | null }
-export interface Expense { id: string; spent_on: string; title: string; amount: number; note: string; status: 'pending' | 'approved' | 'rejected'; submitted_by: string | null }
+export interface Expense { id: string; spent_on: string; title: string; amount: number; note: string; status: 'pending' | 'approved' | 'rejected'; submitted_by: string | null; campaign_id: string | null }
 export interface Photo { id: string; path: string; position: number }
 export interface ExpensePhoto extends Photo { expense_id: string }
 export interface IncomePhoto extends Photo { income_id: string }
@@ -57,6 +57,13 @@ export async function loadAll(): Promise<Data> {
 
 export const dueOf = (d: Data, c: string, s: string) =>
   d.overrides.find((o) => o.campaign_id === c && o.student_id === s)?.amount ?? d.campaigns.find((x) => x.id === c)?.amount ?? 0;
+
+/** Đã thu và đã chi của một đợt. */
+export function totalsOf(d: Data, c: string): [number, number] {
+  const ok = new Set(d.incomes.filter((i) => i.status === 'confirmed').map((i) => i.id));
+  return [d.allocations.filter((a) => a.campaign_id === c && ok.has(a.income_id)).reduce((n, a) => n + a.amount, 0),
+    d.expenses.filter((e) => e.campaign_id === c && e.status === 'approved').reduce((n, e) => n + e.amount, 0)];
+}
 
 export function paidOf(d: Data, c: string, s: string, exceptIncome?: string) {
   const ok = new Set(d.incomes.filter((i) => i.status === 'confirmed' && i.id !== exceptIncome).map((i) => i.id));

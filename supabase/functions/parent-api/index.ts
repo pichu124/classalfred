@@ -55,7 +55,7 @@ async function submit(req: Request) {
     }));
     const saved = await rpc("submit_expense", {
       p_token: token, p_client_key: f.clientKey, p_submitted_by: f.submittedBy, p_spent_on: f.spentOn,
-      p_title: f.title, p_amount: f.amount, p_note: f.note, p_paths: paths,
+      p_title: f.title, p_amount: f.amount, p_note: f.note, p_paths: paths, p_campaign_id: f.campaignId,
     });
     if (saved.remove.length) await db.storage.from("receipts").remove(saved.remove);
   } catch (e) {

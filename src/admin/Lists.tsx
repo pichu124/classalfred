@@ -1,9 +1,9 @@
 import { useState } from 'preact/hooks';
-import { day, money } from '../lib/format';
+import { campaignLine, day, money } from '../lib/format';
 import { countPaid, payStatus, STATUS_TEXT } from '../lib/status';
 import { Dialog, ErrorText, Field, MoneyInput, useAction } from '../ui';
 import type { Props } from './Admin';
-import { check, dueOf, paidOf, sb, type Campaign, type Student } from './data';
+import { check, dueOf, paidOf, sb, totalsOf, type Campaign, type Student } from './data';
 
 const lines = (s: string, sep: RegExp) => s.split(sep).map((x) => x.trim().replace(/\s+/g, ' ')).filter(Boolean);
 
@@ -55,6 +55,7 @@ export function Campaigns({ d, reload }: Props) {
       return <article class="expense" key={c.id}>
         <div class="row"><h3>{c.name}</h3><strong>{money(c.amount)}</strong></div>
         <p>{c.is_open ? 'Đang thu' : 'Đã kết thúc'}{c.due_date && `, hạn ${day(c.due_date)}`}. {countPaid(rows.map((r) => r.st))}.</p>
+        <p>{campaignLine(...totalsOf(d, c.id))}</p>
         {owing.length > 0 && <details><summary>Còn {owing.length} bạn</summary>{owing.map((r) => <p key={r.s.id}>{r.s.full_name}: {STATUS_TEXT[r.st].toLowerCase()}</p>)}</details>}
         <div class="actions"><button onClick={() => setEdit(c)}>Sửa đợt thu</button></div>
       </article>;
@@ -92,7 +93,7 @@ function CampaignEditor({ d, c, onClose, onDone }: { d: Props['d']; c: Campaign 
       <button type="button" class="plain" onClick={() => setOwn([...own, { student: '', amount: 0 }])}>Miễn hoặc đổi mức cho một bạn</button>
       <ErrorText text={error} />
       <div class="actions"><button class="primary" disabled={busy}>Lưu đợt thu</button>
-        {c && <button type="button" class="danger" disabled={busy} onClick={() => confirm('Xóa đợt thu này?') && run(async () => { check(await sb.from('campaigns').delete().eq('id', c.id)); await onDone(); })}>Xóa đợt thu</button>}</div>
+        {c && <button type="button" class="danger" disabled={busy} onClick={() => confirm('Xóa đợt thu này? Khoản chi của đợt này vẫn được giữ.') && run(async () => { check(await sb.from('campaigns').delete().eq('id', c.id)); await onDone(); })}>Xóa đợt thu</button>}</div>
     </form>
   </Dialog>;
 }

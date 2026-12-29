@@ -4,12 +4,13 @@ import { shrink } from '../lib/image';
 import { callFunction } from '../lib/parentApi';
 import { Dialog, ErrorText, Field, MoneyInput, PhotoPicker, useAction } from '../ui';
 
-export function SubmitExpense({ token, onClose }: { token: string; onClose: () => void }) {
+export function SubmitExpense({ token, campaigns, onClose }: { token: string; campaigns: { id: string; name: string }[]; onClose: () => void }) {
   const [key] = useState(() => crypto.randomUUID()); // gửi lại vẫn là cùng một khoản
   const [who, setWho] = useState('');
   const [date, setDate] = useState(today());
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState<number | null>(null);
+  const [campaign, setCampaign] = useState('');
   const [note, setNote] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [sent, setSent] = useState(false);
@@ -21,7 +22,7 @@ export function SubmitExpense({ token, onClose }: { token: string; onClose: () =
       if (!amount) throw new Error('Nhập số tiền, ví dụ 250.000');
       if (!files.length) throw new Error('Thêm ít nhất một ảnh hóa đơn hoặc đồ đã mua');
       const f = new FormData();
-      for (const [k, v] of Object.entries({ token, client_key: key, submitted_by: who, spent_on: date, title, amount: String(amount), note })) f.set(k, v);
+      for (const [k, v] of Object.entries({ token, client_key: key, submitted_by: who, spent_on: date, title, amount: String(amount), note, campaign_id: campaign })) f.set(k, v);
       for (const [i, x] of files.entries()) f.append('photos', await shrink(x), `${i}.jpg`);
       await callFunction('parent-api', f);
       setSent(true);
@@ -32,6 +33,7 @@ export function SubmitExpense({ token, onClose }: { token: string; onClose: () =
         <Field label="Số tiền"><MoneyInput value={amount} onChange={setAmount} /></Field>
         <Field label="Ngày mua"><input type="date" required max={today()} value={date} onInput={(e) => setDate(e.currentTarget.value)} /></Field>
       </div>
+      {campaigns.length > 0 && <Field label="Chi cho đợt thu nào"><select value={campaign} onChange={(e) => setCampaign(e.currentTarget.value)}><option value="">Không rõ hoặc dùng chung</option>{campaigns.map((c) => <option value={c.id}>{c.name}</option>)}</select></Field>}
       <PhotoPicker files={files} onChange={setFiles} max={10} />
       <Field label="Ghi chú (nếu có)"><textarea maxLength={1000} rows={2} value={note} onInput={(e) => setNote(e.currentTarget.value)} /></Field>
       <ErrorText text={error} />

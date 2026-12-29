@@ -4,9 +4,9 @@ export interface Summary { opening: number; opening_date: string; income: number
 export interface ParentView {
   class_name: string;
   summary: Summary;
-  campaigns: { id: string; name: string; amount: number; due_date: string | null; is_open: boolean; students: { name: string; due: number; paid: number; received: { date: string; time: string | null }[] }[] }[];
+  campaigns: { id: string; name: string; amount: number; due_date: string | null; is_open: boolean; collected: number; spent: number; students: { name: string; due: number; paid: number; received: { date: string; time: string | null }[] }[] }[];
   other_incomes: { date: string; amount: number; label: string; before_opening: boolean }[];
-  expenses: { id: string; date: string; title: string; amount: number; note: string; submitted_by: string | null; before_opening: boolean; photos: string[] }[];
+  expenses: { id: string; date: string; title: string; amount: number; note: string; submitted_by: string | null; campaign_id: string | null; before_opening: boolean; photos: string[] }[];
 }
 
 export async function callFunction<T>(name: string, body: FormData | object): Promise<T> {

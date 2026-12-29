@@ -10,6 +10,12 @@ export function parseMoney(s: string): number | null {
 
 export const day = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/');
 
+/** Thu chi của một đợt thu. */
+export const campaignLine = (collected: number, spent: number) => {
+  const left = collected - spent;
+  return `Đã thu ${money(collected)}, ${spent ? `đã chi ${money(spent)}, ${left < 0 ? `chi vượt ${money(-left)}` : `còn ${money(left)}`}` : 'chưa chi'}.`;
+};
+
 /** Ngày giờ nhận tiền cho phụ huynh đối chiếu. */
 export const receivedAt = (r: { date: string; time: string | null }) =>
   (r.time ? `Nhận lúc ${r.time}, ${day(r.date)}` : `Nhận ngày ${day(r.date)}`);

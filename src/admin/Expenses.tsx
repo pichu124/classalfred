@@ -17,6 +17,7 @@ export function ExpenseList({ d, reload, rows, canAdd }: Props & { rows: Expense
       <div class="row"><h3>{e.title}</h3><strong>{money(e.amount)}</strong></div>
       <p>{day(e.spent_on)}{e.submitted_by && `, ${e.submitted_by} gửi`}</p>
       {(e.status !== 'approved' || e.spent_on < d.settings.opening_date) && <p>{e.status === 'pending' && <span class="tag">Chờ duyệt</span>}{e.status === 'rejected' && <span class="tag">Đã từ chối</span>}{e.spent_on < d.settings.opening_date && <span class="tag">Trước ngày bắt đầu</span>}</p>}
+      <p>{e.campaign_id ? `Chi cho đợt: ${d.campaigns.find((c) => c.id === e.campaign_id)?.name}` : 'Dùng chung, không thuộc đợt nào'}</p>
       {e.note && <p class="wrap">{e.note}</p>}
       <SignedPhotos photos={d.photos.filter((p) => p.expense_id === e.id)} title={e.title} />
       <div class="actions">
@@ -33,6 +34,7 @@ function ExpenseEditor({ d, expense, onClose, onDone }: { d: Data; expense: Expe
   const [date, setDate] = useState(expense?.spent_on ?? today());
   const [title, setTitle] = useState(expense?.title ?? '');
   const [amount, setAmount] = useState<number | null>(expense?.amount ?? null);
+  const [campaign, setCampaign] = useState(expense ? expense.campaign_id ?? 'none' : d.campaigns.length ? '' : 'none');
   const [note, setNote] = useState(expense?.note ?? '');
   const [files, setFiles] = useState<File[]>([]);
   const [drop, setDrop] = useState<string[]>([]);
@@ -43,7 +45,7 @@ function ExpenseEditor({ d, expense, onClose, onDone }: { d: Data; expense: Expe
   return <Dialog title={expense ? 'Sửa khoản chi' : 'Thêm khoản chi'} onClose={() => (touched ? onDone() : onClose())}>
     <form onSubmit={(ev) => { ev.preventDefault(); run(async () => {
       if (!amount) throw new Error('Nhập số tiền, ví dụ 250.000');
-      const row = { spent_on: date, title: title.trim(), amount, note };
+      const row = { spent_on: date, title: title.trim(), amount, note, campaign_id: campaign === 'none' ? null : campaign };
       const paths = await uploadPhotos(files);
       setTouched(true);
       check(await sb.from('expenses').upsert({ id, ...row }));
@@ -57,6 +59,7 @@ function ExpenseEditor({ d, expense, onClose, onDone }: { d: Data; expense: Expe
         <Field label="Số tiền"><MoneyInput value={amount} onChange={setAmount} /></Field>
         <Field label="Ngày mua"><input type="date" required value={date} onInput={(e) => setDate(e.currentTarget.value)} /></Field>
       </div>
+      <Field label="Chi cho đợt thu nào"><select required value={campaign} onChange={(e) => setCampaign(e.currentTarget.value)}><option value="">Chọn đợt thu</option>{d.campaigns.map((c) => <option value={c.id}>{c.name}</option>)}<option value="none">Dùng chung, không thuộc đợt nào</option></select></Field>
       <Field label="Ghi chú (phụ huynh sẽ thấy)"><textarea maxLength={1000} rows={2} value={note} onInput={(e) => setNote(e.currentTarget.value)} /></Field>
       <PhotoEdit label="Ảnh hóa đơn, đồ đã mua" photos={photos} drop={drop} setDrop={setDrop} files={files} setFiles={setFiles} />
       <ErrorText text={error} />

@@ -23,5 +23,10 @@ describe('ảnh', () => {
 });
 describe('trường nhập', () => {
   it('nhận dữ liệu đúng', () => expect(read()).toMatchObject({ submittedBy: 'Cô Hoa', amount: 80000 }));
+  it('đợt thu không bắt buộc, sai mã thì chặn', () => {
+    expect(read().campaignId).toBeNull();
+    expect(read({ campaign_id: good.client_key } as object).campaignId).toBe(good.client_key);
+    expect(() => read({ campaign_id: 'x' } as object)).toThrow(/Đợt thu/);
+  });
   it.each([[{ amount: '-5' }], [{ amount: '1.5' }], [{ amount: '0' }], [{ amount: '1e5' }], [{ spent_on: '2027-02-30' }], [{ title: '  ' }], [{ submitted_by: '' }], [{ client_key: 'x' }], [{ note: 'a'.repeat(1001) }]])('từ chối %o', (o) => expect(() => read(o)).toThrow());
 });

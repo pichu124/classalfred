@@ -1,6 +1,8 @@
 export const MAX_PHOTOS = 10;
 export const MAX_PHOTO_BYTES = 3 * 1024 * 1024;
 
+const UUID = /^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+
 export class BadRequest extends Error {}
 
 /** Nhận dạng theo byte đầu, không tin tên tệp hay kiểu do trình duyệt khai. */
@@ -13,7 +15,7 @@ export function imageType(b: Uint8Array): { ext: string; mime: string } | null {
 }
 
 export interface ExpenseFields {
-  clientKey: string; submittedBy: string; spentOn: string; title: string; amount: number; note: string;
+  clientKey: string; submittedBy: string; spentOn: string; title: string; amount: number; note: string; campaignId: string | null;
 }
 
 export function readFields(get: (k: string) => string): ExpenseFields {
@@ -24,15 +26,17 @@ export function readFields(get: (k: string) => string): ExpenseFields {
     return v;
   };
   const clientKey = get("client_key");
-  if (!/^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(clientKey)) throw new BadRequest("Yêu cầu không hợp lệ");
+  if (!UUID.test(clientKey)) throw new BadRequest("Yêu cầu không hợp lệ");
   const spentOn = get("spent_on");
   const d = new Date(`${spentOn}T00:00:00Z`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(spentOn) || isNaN(+d) || d.toISOString().slice(0, 10) !== spentOn) throw new BadRequest("Ngày không hợp lệ");
   const raw = get("amount");
   const amount = Number(raw);
   if (!/^\d+$/.test(raw) || amount < 1 || amount > 1_000_000_000) throw new BadRequest("Số tiền không hợp lệ");
+  const campaignId = get("campaign_id") || null;
+  if (campaignId && !UUID.test(campaignId)) throw new BadRequest("Đợt thu không hợp lệ");
   return {
-    clientKey, spentOn, amount,
+    clientKey, spentOn, amount, campaignId,
     submittedBy: text("submitted_by", "tên người gửi", 100),
     title: text("title", "nội dung", 200),
     note: text("note", "ghi chú", 1000, false),
