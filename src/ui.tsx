@@ -1,3 +1,4 @@
+import { shrink } from './lib/image';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { money, parseMoney } from './lib/format';
@@ -37,7 +38,9 @@ export function PhotoPicker({ label = 'Ảnh hóa đơn, đồ đã mua', files,
       {urls.map((u, i) => <button type="button" class="photo" key={u} aria-label={`Bỏ ảnh ${i + 1}`} onClick={() => onChange(files.filter((_, j) => j !== i))}><img src={u} alt="" /><i>Bỏ</i></button>)}
       {files.length < max && <label class="photo add">Thêm ảnh
         <input type="file" accept="image/*" multiple aria-labelledby="photo-label" onChange={(e) => {
-          onChange([...files, ...Array.from(e.currentTarget.files ?? [])].slice(0, max)); e.currentTarget.value = '';
+          const next = [...files, ...Array.from(e.currentTarget.files ?? [])].slice(0, max);
+          next.forEach((f) => shrink(f).catch(() => {})); // lỗi sẽ báo khi gửi
+          onChange(next); e.currentTarget.value = '';
         }} /></label>}
     </div>
   </div>;

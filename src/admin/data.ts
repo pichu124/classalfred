@@ -77,8 +77,7 @@ export async function signPhotos(paths: string[]): Promise<string[]> {
 
 /** Đọc và tải hết ảnh lên trước khi ghi sổ, để ảnh lỗi không làm khoản chi bị lưu dở. */
 export async function uploadPhotos(files: File[]): Promise<string[]> {
-  const blobs: Blob[] = [];
-  for (const f of files) blobs.push(await shrink(f));
+  const blobs = await Promise.all(files.map(shrink));
   return Promise.all(blobs.map(async (b) => {
     const path = `owner/${crypto.randomUUID()}.jpg`;
     check(await sb.storage.from('receipts').upload(path, b, { contentType: 'image/jpeg' }));

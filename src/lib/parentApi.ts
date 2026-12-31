@@ -9,10 +9,13 @@ export interface ParentView {
   expenses: { id: string; date: string; title: string; amount: number; note: string; submitted_by: string | null; campaign_id: string | null; before_opening: boolean; photos: string[] }[];
 }
 
+// Chạy hàm cạnh cơ sở dữ liệu. Để mặc định thì có lúc chạy ở nước khác, gửi ảnh chậm thêm vài giây.
+const REGION = 'ap-southeast-1';
+
 export async function callFunction<T>(name: string, body: FormData | object): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${SUPABASE_URL}/functions/v1/${name}`, {
+    res = await fetch(`${SUPABASE_URL}/functions/v1/${name}?forceFunctionRegion=${REGION}`, {
       method: 'POST',
       headers: { apikey: SUPABASE_KEY, ...(body instanceof FormData ? {} : { 'Content-Type': 'application/json' }) },
       body: body instanceof FormData ? body : JSON.stringify(body),
