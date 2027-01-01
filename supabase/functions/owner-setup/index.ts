@@ -19,7 +19,8 @@ Deno.serve(async (req) => {
     if (typeof password !== "string" || password.length < 10) return json({ error: "Mật khẩu cần ít nhất 10 ký tự" }, 400);
 
     const { data: owner, error } = await db.rpc("check_setup", { p_code: code });
-    if (error) return error.code === "28000" ? json({ error: error.message }, 403) : Promise.reject(error);
+    if (error?.code === "28000") return json({ error: error.message }, 403);
+    if (error) throw error;
 
     const found = owner ? null : await db.rpc("user_by_email", { p_email: email });
     if (found?.error) throw found.error;
@@ -30,6 +31,7 @@ Deno.serve(async (req) => {
     if (res.error || !res.data.user) return json({ error: `Không đặt được tài khoản: ${res.error?.message ?? ""}` }, 400);
 
     const done = await db.rpc("complete_setup", { p_code: code, p_user: res.data.user.id });
+    if (done.error?.code === "28000") return json({ error: done.error.message }, 403);
     if (done.error) throw done.error;
     return json({ ok: true });
   } catch (e) {

@@ -1,8 +1,8 @@
-export const money = (n: number) => `${new Intl.NumberFormat('vi-VN').format(n).replace('-', '−')} đ`;
+export const money = (n: number) => `${new Intl.NumberFormat('vi-VN').format(n).replace('-', '−')}\u00a0đ`;
 
 /** Đọc số tiền người dùng gõ. Trả null nếu không chắc chắn, thay vì đoán. */
 export function parseMoney(s: string): number | null {
-  const t = s.replace(/[\sđ₫]/gi, '');
+  const t = s.replace(/\s*(đồng|vnđ|vnd|đ|₫)\s*$/i, '').replace(/\s/g, '');
   if (!/^(\d+|\d{1,3}(\.\d{3})+|\d{1,3}(,\d{3})+)$/.test(t)) return null;
   const n = Number(t.replace(/[.,]/g, ''));
   return n > 0 && Number.isSafeInteger(n) ? n : null;

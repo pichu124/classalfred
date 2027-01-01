@@ -19,7 +19,7 @@ begin
     v_strong := v_strong || r.id;
     v_rest := replace(v_rest, ' ' || r.n || ' ', ' | ');
   end loop;
-  -- Đã nhận ra đúng một bạn (ví dụ qua tên mẹ): tên gọi hai chữ của bạn đó ("Hà Anh") không còn là gợi ý cho bạn khác tên Anh.
+  -- Đã nhận ra đúng một bạn (ví dụ qua tên mẹ): tên gọi hai chữ của bạn đó ("Hạ Oanh") không còn là gợi ý cho bạn khác tên Oanh.
   if (select count(distinct x) from unnest(v_strong) x) = 1 then
     select replace(v_rest, ' ' || substring(private.norm(regexp_replace(s.full_name, '\s*\([^)]*\)\s*$', '')) from '\S+ \S+$') || ' ', ' | ')
       into v_rest from public.students s where s.id = v_strong[1];

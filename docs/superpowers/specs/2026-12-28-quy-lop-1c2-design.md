@@ -28,9 +28,9 @@ Lý do (người thiết kế hiểu, chủ quỹ chưa sửa lại): quỹ minh
 
 ## 3. Ràng buộc và điều chưa biết
 
-- Chủ quỹ mới bật email giao dịch BIDV ngày 28/12/2026. **Chưa có email mẫu nào.** Chưa biết BIDV có gửi email khi tiền vào hay không, và email có nội dung chuyển khoản hay không.
+- **Chưa có email giao dịch mẫu nào.** Chưa biết ngân hàng có gửi email khi tiền vào hay không, và email có nội dung chuyển khoản hay không.
 - Vì vậy bộ đọc email làm **sau cùng**, khi có email thật. Mọi phần khác phải dùng được mà không cần nó.
-- Hộp thư có rất nhiều email BIDV về thẻ tín dụng. Các email này phải bị loại.
+- Email ngân hàng không phải về tiền vào phải bị loại.
 - Khoản đóng trước ngày bật email: chủ quỹ gửi danh sách cho Claude nhập **[Đã chốt]**.
 - Repo `classalfred` đang công khai, và GitHub Pages chỉ phục vụ trang tĩnh: không nhận được ảnh gửi lên, không giữ được bí mật. Dữ liệu và ảnh vì vậy phải nằm ngoài repo.
 - Tài khoản có thể nhận cả tiền không thuộc quỹ.

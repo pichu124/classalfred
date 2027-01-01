@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { campaignLine, campaignNote, day, money, receivedAt } from '../lib/format';
 import { callFunction, type ParentView } from '../lib/parentApi';
 import { countPaid, payStatus, STATUS_TEXT } from '../lib/status';
-import { Label, Photos } from '../ui';
+import { EAGER, Label, Later, Photos } from '../ui';
 import { SubmitExpense } from './SubmitExpense';
 
 export function ParentPage({ token }: { token: string }) {
@@ -10,9 +10,16 @@ export function ParentPage({ token }: { token: string }) {
   const [error, setError] = useState('');
   const [tab, setTab] = useState<'in' | 'out'>('in');
   const [cid, setCid] = useState('');
-  const [sending, setSending] = useState(false);
-  const load = () => { setError(''); callFunction<ParentView>('parent-api', { token }).then((d) => { setData(d); document.title = `Đóng góp hoạt động ${d.class_name.replace(/^Lớp/, 'lớp')}`; }, (e) => setError(e.message)); };
+  const [sending, setSending] = useState<'no' | 'open' | 'draft'>('no'); // draft: đóng form nhưng giữ nội dung đang viết
+  const at = useRef(0);
+  const load = () => { setError(''); callFunction<ParentView>('parent-api', { token }).then((d) => { at.current = Date.now(); setData(d); document.title = `Đóng góp hoạt động ${d.class_name.replace(/^Lớp/, 'lớp')}`; }, (e) => { if (!at.current) setError(e.message); }); };
   useEffect(load, [token]);
+  // Link ảnh hết hạn sau 1 giờ: trang mở lâu thì tải lại. Không được thì vẫn giữ số liệu đang xem.
+  useEffect(() => {
+    const f = () => { if (!document.hidden && at.current && Date.now() - at.current > 30 * 60_000) { load(); } };
+    const t = setInterval(f, 60_000); document.addEventListener('visibilitychange', f);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', f); };
+  }, [token]);
 
   if (error) return <main class="message"><h1>Chưa mở được trang</h1><p>{error}.</p><p>Nếu link không đúng, hãy lấy link mới nhất trong nhóm lớp.</p><button onClick={load}>Thử lại</button></main>;
   if (!data) return <main class="message" aria-busy="true"><p>Đang mở sổ…</p></main>;
@@ -39,18 +46,18 @@ export function ParentPage({ token }: { token: string }) {
         {old}
       </section>}
       {tab === 'out' && <section>
-        <button class="primary wide" onClick={() => setSending(true)}>Gửi khoản chi</button>
+        <button class="primary wide" onClick={() => setSending('open')}>{sending === 'draft' ? 'Viết tiếp khoản chi đang gửi dở' : 'Gửi khoản chi'}</button>
         {data.expenses.length === 0 && <p class="empty">Chưa có khoản chi nào được duyệt.</p>}
-        {data.expenses.map((e) => <article class="expense" key={e.id}>
+        {data.expenses.map((e, i) => <article class="expense" key={e.id}>
           <div class="row"><h3>{e.title}</h3><strong>{money(e.amount)}</strong></div>
           <p>{day(e.date)}{e.submitted_by && `, ${e.submitted_by} gửi`}{e.before_opening && <> <span class="tag">Trước ngày tính sổ</span></>}</p>
           {e.campaign_id && <p>Chi cho đợt: {data.campaigns.find((x) => x.id === e.campaign_id)?.name}</p>}
           {e.note && <p class="wrap">{e.note}</p>}
-          <Photos urls={e.photos} title={e.title} />
+          <Later count={e.photos.length} now={i < EAGER}><Photos urls={e.photos} title={e.title} /></Later>
         </article>)}
         {old}
       </section>}
     </main>
-    {sending && <SubmitExpense token={token} campaigns={data.campaigns} onClose={() => setSending(false)} />}
+    {sending !== 'no' && <SubmitExpense token={token} campaigns={data.campaigns} open={sending === 'open'} onClose={(sent) => setSending(sent ? 'no' : 'draft')} />}
   </>;
 }

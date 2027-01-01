@@ -22,3 +22,6 @@ npm run build
 - `src/`: giao diện (Preact). `supabase/migrations/`: bảng và quy tắc tiền. `supabase/functions/`: cửa cho phụ huynh và thiết lập chủ quỹ, cả hai deploy với `verify_jwt = false` vì tự kiểm quyền.
 - Mỗi lần đẩy lên nhánh chính, GitHub Actions kiểm thử rồi đưa lên Pages (Settings → Pages → Source: GitHub Actions).
 - Thiết kế: `docs/superpowers/specs/`.
+- Thứ tự đưa lên khi có thay đổi: `supabase/migrations/` trước, rồi `supabase/functions/`, sau cùng mới đẩy mã trang. Pages chỉ tự đưa lên phần trang. Thay đổi cơ sở dữ liệu phải chạy được với cả trang bản cũ đang mở.
+- Dự án Supabase bị tạm ngừng: vào supabase.com, mở dự án và bấm Restore. `.github/workflows/keepalive.yml` hỏi thử hai lần mỗi tuần để tránh việc này.
+- Sao lưu: người phụ trách tải trong Cài đặt, mục Bản sao sổ. Không đưa bản sao vào repo.

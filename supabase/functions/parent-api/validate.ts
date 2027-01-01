@@ -20,7 +20,7 @@ export interface ExpenseFields {
 
 export function readFields(get: (k: string) => string): ExpenseFields {
   const text = (k: string, label: string, max: number, required = true) => {
-    const v = get(k).trim();
+    const v = get(k).replace(/\r\n/g, "\n").trim(); // form gửi xuống dòng thành hai ký tự
     if (required && !v) throw new BadRequest(`Thiếu ${label}`);
     if (v.length > max) throw new BadRequest(`${label} quá dài`);
     return v;
@@ -29,7 +29,7 @@ export function readFields(get: (k: string) => string): ExpenseFields {
   if (!UUID.test(clientKey)) throw new BadRequest("Yêu cầu không hợp lệ");
   const spentOn = get("spent_on");
   const d = new Date(`${spentOn}T00:00:00Z`);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(spentOn) || isNaN(+d) || d.toISOString().slice(0, 10) !== spentOn) throw new BadRequest("Ngày không hợp lệ");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(spentOn) || isNaN(+d) || d.toISOString().slice(0, 10) !== spentOn || spentOn < "2020" || spentOn > "2100") throw new BadRequest("Ngày không hợp lệ");
   const raw = get("amount");
   const amount = Number(raw);
   if (!/^\d+$/.test(raw) || amount < 1 || amount > 1_000_000_000) throw new BadRequest("Số tiền không hợp lệ");

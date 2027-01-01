@@ -19,4 +19,10 @@ function App() {
   if (route === 'thiet-lap' && value) return <Suspense fallback={wait}><Setup code={value} /></Suspense>;
   return <main class="message"><h1>Đóng góp hoạt động</h1><p>Phụ huynh mở trang này bằng link trong nhóm lớp.</p><p><a href="#quan-ly">Người phụ trách đăng nhập</a></p></main>;
 }
+// Trang mở từ trước khi có bản mới thì tệp cũ không còn: tải lại một lần.
+addEventListener('vite:preloadError', () => {
+  if (Date.now() - Number(sessionStorage.getItem('reloaded') ?? 0) < 60_000) return;
+  sessionStorage.setItem('reloaded', String(Date.now()));
+  location.reload();
+});
 render(<App />, document.getElementById('app')!);

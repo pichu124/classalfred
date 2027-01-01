@@ -5,7 +5,7 @@ import { countPaid, payStatus } from '../../src/lib/status';
 describe('tiền', () => {
   it.each([['1.250.000', 1250000], ['1250000', 1250000], ['500,000 đ', 500000], [' 85 000 ', 85000]])('đọc %s', (s, n) => expect(parseMoney(s)).toBe(n));
   it.each(['', '0', '-5', '1tr2', '500k', '1.25', '1.250,000', '12.34.567'])('từ chối "%s"', (s) => expect(parseMoney(s)).toBeNull());
-  it('viết kiểu Việt Nam', () => { expect(money(4250000)).toBe('4.250.000 đ'); expect(money(-50000)).toBe('−50.000 đ'); });
+  it('viết kiểu Việt Nam', () => { expect(money(4250000)).toBe('4.250.000\u00a0đ'); expect(money(-50000)).toBe('−50.000\u00a0đ'); });
 });
 it('ngày theo giờ Việt Nam', () => {
   expect(today(new Date('2026-12-31T18:00:00Z'))).toBe('2027-01-01');

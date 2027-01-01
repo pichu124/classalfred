@@ -3,14 +3,21 @@ import { SUPABASE_KEY, SUPABASE_URL } from '../config';
 import { shrink } from '../lib/image';
 import type { Summary } from '../lib/parentApi';
 
-export const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+/** Mạng treo thì dừng và báo, thay vì chờ mãi. */
+const withTimeout: typeof fetch = async (url, init) => {
+  const stop = new AbortController();
+  const t = setTimeout(() => stop.abort(), String(url).includes('/storage/') ? 120_000 : 30_000);
+  init?.signal?.addEventListener('abort', () => stop.abort());
+  try { return await fetch(url, { ...init, signal: stop.signal }); } finally { clearTimeout(t); }
+};
+export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { global: { fetch: withTimeout } });
 
 export interface Student { id: string; full_name: string; aliases: string[]; is_active: boolean }
 export interface Campaign { id: string; name: string; amount: number; start_date: string | null; due_date: string | null; is_open: boolean }
 export interface Override { campaign_id: string; student_id: string; amount: number }
 export interface Allocation { id: string; income_id: string; student_id: string | null; campaign_id: string | null; amount: number; label: string }
 export interface Income { id: string; occurred_on: string; amount: number; description: string; source: 'email' | 'list' | 'manual'; status: 'pending' | 'confirmed' | 'ignored'; is_auto: boolean; suggested_student_ids: string[]; duplicate_of: string | null }
-export interface Expense { id: string; spent_on: string; title: string; amount: number; note: string; status: 'pending' | 'approved' | 'rejected'; submitted_by: string | null; campaign_id: string | null }
+export interface Expense { id: string; spent_on: string; title: string; amount: number; note: string; status: 'pending' | 'approved' | 'rejected'; submitted_by: string | null; campaign_id: string | null; revision: number }
 export interface Photo { id: string; path: string; position: number }
 export interface ExpensePhoto extends Photo { expense_id: string }
 export interface IncomePhoto extends Photo { income_id: string }
@@ -25,8 +32,14 @@ export interface Data {
 /** Lỗi của Supabase thành Error có câu tiếng Việt khi biết nguyên nhân. */
 export function check<T>(r: { data: T; error: { message: string; code?: string } | null }): T {
   if (!r.error) return r.data;
-  if (r.error.code === '23503') throw new Error('Không xóa được vì đã có khoản đóng tiền gắn với mục này');
-  throw new Error(r.error.message);
+  throw new Error(explain(r.error.message, r.error.code));
+}
+export function explain(m: string, code = ''): string {
+  if (code === '23001' || (code === '23503' && /^update or delete/.test(m))) return 'Không xóa được vì đã có khoản đóng tiền gắn với mục này';
+  if (code === '23503') return 'Mục bạn chọn vừa bị xóa ở nơi khác. Đóng cửa sổ này để tải lại sổ.';
+  if (/fetch|network|load failed|abort|connection/i.test(m)) return 'Mất kết nối nên chưa rõ đã lưu hay chưa. Kiểm tra mạng rồi bấm lại, không sợ bị ghi trùng.';
+  if (code === '42501' || /jwt|token|session/i.test(m)) return 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.';
+  return code === 'P0001' || /[à-ỹđ]/i.test(m) ? m : `Hệ thống đang lỗi, thử lại sau ít phút (${m})`;
 }
 
 const PAGE = 1000;
@@ -70,26 +83,38 @@ export function paidOf(d: Data, c: string, s: string, exceptIncome?: string) {
   return d.allocations.reduce((n, a) => n + (a.campaign_id === c && a.student_id === s && ok.has(a.income_id) ? a.amount : 0), 0);
 }
 
-export async function signPhotos(paths: string[]): Promise<string[]> {
+/** Link xem ảnh, đúng thứ tự; null nếu tệp không còn. */
+export async function signPhotos(paths: string[]): Promise<(string | null)[]> {
   if (!paths.length) return [];
-  return (check(await sb.storage.from('receipts').createSignedUrls(paths, 6 * 3600)) ?? []).flatMap((x) => (x.signedUrl ? [x.signedUrl] : []));
+  const got = check(await sb.storage.from('receipts').createSignedUrls(paths, 6 * 3600)) ?? [];
+  return paths.map((p) => got.find((x) => x.path === p)?.signedUrl || null);
 }
 
 /** Đọc và tải hết ảnh lên trước khi ghi sổ, để ảnh lỗi không làm khoản chi bị lưu dở. */
 export async function uploadPhotos(files: File[]): Promise<string[]> {
   const blobs = await Promise.all(files.map(shrink));
-  return Promise.all(blobs.map(async (b) => {
+  const done = await Promise.allSettled(files.map(async (f, i) => {
+    const old = uploaded.get(f);
+    if (old) return old;
     const path = `owner/${crypto.randomUUID()}.jpg`;
-    check(await sb.storage.from('receipts').upload(path, b, { contentType: 'image/jpeg' }));
+    check(await sb.storage.from('receipts').upload(path, blobs[i], { contentType: 'image/jpeg' }));
+    uploaded.set(f, path);
     return path;
   }));
+  return done.map((x) => { if (x.status === 'rejected') throw x.reason; return x.value; });
+}
+const uploaded = new WeakMap<File, string>(); // bấm lưu lại thì không tải lên lần nữa
+
+/** Dọn ảnh đã tải lên mà cuối cùng không dùng. Chỉ gọi khi chắc chắn chưa ghi vào sổ. */
+export function discardUploads(files: File[]) {
+  const paths = files.flatMap((f) => uploaded.get(f) ?? []);
+  files.forEach((f) => uploaded.delete(f));
+  dropFiles(paths);
+}
+/** Xóa tệp ảnh đã rời sổ. Lỗi thì chỉ còn tệp thừa không ai thấy, nên không chặn người dùng. */
+export function dropFiles(paths: string[]) {
+  if (paths.length) sb.storage.from('receipts').remove(paths).catch(() => {});
 }
 
 /** Ảnh mới xếp sau các ảnh đang có. */
 export const nextPosition = (photos: Photo[]) => Math.max(-1, ...photos.map((p) => p.position)) + 1;
-
-export async function removePhotos(table: 'expense_photos' | 'income_photos', photos: Photo[]) {
-  if (!photos.length) return;
-  check(await sb.from(table).delete().in('id', photos.map((p) => p.id)));
-  check(await sb.storage.from('receipts').remove(photos.map((p) => p.path)));
-}

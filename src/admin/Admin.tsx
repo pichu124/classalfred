@@ -1,53 +1,69 @@
 import type { Session } from '@supabase/supabase-js';
-import { useCallback, useEffect, useState } from 'preact/hooks';
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { day, dayTime, money } from '../lib/format';
-import { ErrorText, Field, Label, useAction } from '../ui';
-import { loadAll, sb, type Data } from './data';
+import { Dialog, ErrorText, Field, Label, useAction } from '../ui';
+import { explain, loadAll, sb, type Data } from './data';
 import { ExpenseList } from './Expenses';
 import { IncomeList } from './Incomes';
 import { Campaigns, SettingsPage, Students } from './Lists';
 
-export interface Props { d: Data; reload: () => Promise<void> }
+export interface Props { d: Data; reload: (patch?: Partial<Data>) => Promise<void> }
 const TABS = { home: 'Tổng quan', in: 'Khoản thu', out: 'Khoản chi', students: 'Học sinh', campaigns: 'Đợt thu', settings: 'Cài đặt' };
 type Tab = keyof typeof TABS;
 
 export default function Admin() {
   const [session, setSession] = useState<Session | null | undefined>();
+  const [lost, setLost] = useState(false); // phiên tự hết: giữ nguyên màn hình đang làm dở, chỉ hỏi đăng nhập lại
   useEffect(() => {
-    const { data } = sb.auth.onAuthStateChange((_e, s) => setSession((old) => (old && s && old.user.id === s.user.id ? old : s)));
+    const { data } = sb.auth.onAuthStateChange((_e, s) => {
+      const keep = !s && !leaving;
+      setSession((old) => { setLost(!!old && keep); return old && (keep || old.user.id === s?.user.id) ? old : s; });
+    });
     return () => data.subscription.unsubscribe();
   }, []);
   if (session === undefined) return <main class="message"><p>Đang mở…</p></main>;
-  return session ? <Desk key={session.user.id} /> : <Login />;
+  return session ? <><Desk key={session.user.id} />{lost && <Dialog title="Phiên đăng nhập đã hết" busy onClose={() => {}}><p>Đăng nhập lại để làm tiếp. Những gì đang nhập vẫn còn.</p><LoginForm /></Dialog>}</> : <main class="message"><h1>Người phụ trách</h1><LoginForm /></main>;
 }
+let leaving = false;
 
-function Login() {
+function LoginForm() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const { busy, error, run } = useAction();
-  return <main class="message"><h1>Người phụ trách</h1>
-    <form onSubmit={(e) => { e.preventDefault(); run(async () => {
+  return <form onSubmit={(e) => { e.preventDefault(); run(async () => {
       const { error } = await sb.auth.signInWithPassword({ email, password });
-      if (error) throw new Error(error.message.includes('Invalid login') ? 'Email hoặc mật khẩu không đúng' : error.message);
+      if (error) throw new Error(error.message.includes('Invalid login') ? 'Email hoặc mật khẩu không đúng' : /fetch|network|load failed|abort/i.test(error.message) ? 'Không kết nối được. Kiểm tra mạng rồi thử lại.' : explain(error.message));
     }); }}>
       <Field label="Email"><input type="email" autocomplete="username" required value={email} onInput={(e) => setEmail(e.currentTarget.value)} /></Field>
       <Field label="Mật khẩu"><input type="password" autocomplete="current-password" required value={password} onInput={(e) => setPassword(e.currentTarget.value)} /></Field>
       <ErrorText text={error} />
       <div class="actions"><button class="primary" disabled={busy}>{busy ? 'Đang đăng nhập…' : 'Đăng nhập'}</button></div>
-    </form>
-  </main>;
+    </form>;
 }
 
 function Desk() {
   const [d, setD] = useState<Data | null>(null);
   const [error, setError] = useState('');
   const [tab, setTab] = useState<Tab>('home');
-  const reload = useCallback(async () => {
-    try { setD(await loadAll()); setError(''); } catch (e) { setError((e as Error).message); }
+  const at = useRef(0);
+  const reload = useCallback(async (patch?: Partial<Data>) => {
+    if (patch) setD((d) => d && { ...d, ...patch });
+    try { const d = await loadAll(); at.current = Date.now(); setD(d); setError(''); }
+    catch (e) { setError(at.current ? 'Chưa tải lại được sổ, số liệu bên dưới có thể cũ. Thay đổi vừa rồi có thể đã lưu, đừng nhập lại.' : explain((e as Error).message)); }
   }, []);
-  useEffect(() => { reload(); }, []);
-  const out = <button class="plain" onClick={() => sb.auth.signOut()}>Đăng xuất</button>;
-  if (!d) return <main class="message">{error ? <><ErrorText text={error} /><button onClick={reload}>Thử lại</button>{out}</> : <p>Đang mở sổ…</p>}</main>;
+  useEffect(() => {
+    reload();
+    // Quay lại trang sau một lúc: phụ huynh có thể vừa gửi khoản mới. Không tải lại khi đang mở cửa sổ nhập.
+    const f = () => { if (!document.hidden && at.current && Date.now() - at.current > 60_000 && !document.querySelector('dialog[open]')) reload(); };
+    document.addEventListener('visibilitychange', f);
+    return () => document.removeEventListener('visibilitychange', f);
+  }, []);
+  const bye = useAction();
+  const out = <><button class="plain" disabled={bye.busy} onClick={() => bye.run(async () => {
+    leaving = true;
+    try { if ((await sb.auth.signOut()).error) throw new Error('Chưa đăng xuất được. Kiểm tra mạng rồi bấm lại.'); } finally { leaving = false; }
+  })}>Đăng xuất</button><ErrorText text={bye.error} /></>;
+  if (!d) return <main class="message">{error ? <><ErrorText text={error} /><button onClick={() => reload()}>Thử lại</button>{out}</> : <p>Đang mở sổ…</p>}</main>;
   if (!d.settings) return <main class="message"><p>Tài khoản này không phải người phụ trách.</p>{out}</main>;
 
   const props = { d, reload };
@@ -57,7 +73,7 @@ function Desk() {
     <Label name={d.settings.class_name} s={d.summary} />
     <main class="page">
       <nav class="tabs" aria-label="Mục quản lý">{(Object.keys(TABS) as Tab[]).map((t) => <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>{TABS[t]}{t === 'in' && inWait.length > 0 && ` (${inWait.length})`}{t === 'out' && outWait.length > 0 && ` (${outWait.length})`}</button>)}</nav>
-      <ErrorText text={error} />
+      {error && <div class="warn stale" role="alert"><p>{error}</p><div class="actions"><button onClick={() => reload()}>Tải lại sổ</button></div></div>}
       {tab === 'home' && <section>
         <SyncStatus d={d} />
         <h2>Khoản thu chờ xác nhận</h2>
@@ -70,7 +86,7 @@ function Desk() {
       {tab === 'students' && <Students {...props} />}
       {tab === 'campaigns' && <Campaigns {...props} />}
       {tab === 'settings' && <SettingsPage {...props} />}
-      <p class="note">{out}</p>
+      <div class="note">{out}</div>
     </main>
   </>;
 }
